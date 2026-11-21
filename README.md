@@ -1,6 +1,6 @@
 # AutoManager — API AutoBots
 
-[![CI](https://github.com/Clown0o0/AV3-dswIII/actions/workflows/ci.yml/badge.svg)](https://github.com/Clown0o0/AV3-dswIII/actions/workflows/ci.yml)
+[![CI](https://github.com/Clown0o0/AV4-dswIII/actions/workflows/ci.yml/badge.svg)](https://github.com/Clown0o0/AV4-dswIII/actions/workflows/ci.yml)
 ![Java](https://img.shields.io/badge/Java-v17-ED8B00?style=flat&logo=openjdk&logoColor=white)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-v2.6.3-6DB33F?style=flat&logo=springboot&logoColor=white)
 ![Spring HATEOAS](https://img.shields.io/badge/Spring%20HATEOAS-v1.4.1-6DB33F?style=flat&logo=spring&logoColor=white)
@@ -112,8 +112,8 @@ Os comandos abaixo foram testados no Windows (PowerShell e CMD) e no Git Bash, c
 **1) Clone o repositório e entre na pasta do projeto**
 
 ```bash
-git clone https://github.com/Clown0o0/AV3-dswIII.git
-cd AV3-dswIII/automanager
+git clone https://github.com/Clown0o0/AV4-dswIII.git
+cd AV4-dswIII/automanager
 ```
 
 **2) Confira as versões**
