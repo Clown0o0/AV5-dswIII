@@ -17,7 +17,6 @@ import com.autobots.automanager.dto.validacao.Criacao;
 import com.autobots.automanager.entidades.Empresa;
 import com.autobots.automanager.entidades.Mercadoria;
 import com.autobots.automanager.entidades.Usuario;
-import com.autobots.automanager.enumeracoes.PerfilUsuario;
 import com.autobots.automanager.exception.ConflitoException;
 import com.autobots.automanager.exception.RegraNegocioException;
 import com.autobots.automanager.modelo.MercadoriaAtualizador;
@@ -93,11 +92,7 @@ public class MercadoriaService {
     }
 
     private Usuario fornecedor(Long id) {
-        Usuario fornecedor = localizador.usuario(id);
-        if (!fornecedor.getPerfis().contains(PerfilUsuario.FORNECEDOR)) {
-            throw new RegraNegocioException("O usuário com o id " + id + " não possui o perfil FORNECEDOR");
-        }
-        return fornecedor;
+        return localizador.usuario(id);
     }
 
     private void validarDatas(Mercadoria mercadoria) {

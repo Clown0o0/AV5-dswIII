@@ -21,9 +21,6 @@ public class CredencialAtualizador {
             if (!verificador.verificar(dados.getNomeUsuario())) {
                 alvo.setNomeUsuario(dados.getNomeUsuario());
             }
-            if (!verificador.verificar(dados.getSenha())) {
-                alvo.setSenha(dados.getSenha());
-            }
         }
         if (credencial instanceof CredencialCodigoBarra && atualizacao instanceof CredencialCodigoBarraDTO) {
             CredencialCodigoBarraDTO dados = (CredencialCodigoBarraDTO) atualizacao;

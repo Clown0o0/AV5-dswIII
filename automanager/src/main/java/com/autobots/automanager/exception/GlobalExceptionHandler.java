@@ -10,11 +10,13 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import com.autobots.automanager.configuracao.RespostaErroSeguranca;
 import com.autobots.automanager.dto.ErroRespostaDTO;
 
 @RestControllerAdvice
@@ -68,6 +70,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErroRespostaDTO> tratarConflito(DataIntegrityViolationException ex) {
         return montarResposta(HttpStatus.CONFLICT, "Operação viola a integridade dos dados: registro duplicado ou referenciado por outro");
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErroRespostaDTO> tratarAcessoNegado(AccessDeniedException ex) {
+        return montarResposta(HttpStatus.FORBIDDEN, RespostaErroSeguranca.ACESSO_NEGADO);
     }
 
     @ExceptionHandler(RuntimeException.class)

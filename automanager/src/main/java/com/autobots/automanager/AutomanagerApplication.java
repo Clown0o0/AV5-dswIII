@@ -70,9 +70,25 @@ public class AutomanagerApplication {
             empresa.setEndereco(endereco("São Paulo", "São José dos Campos", "Centro", "Rua Sete de Setembro", "250", "12210-000", "Loja e oficina"));
             Long empresaId = empresaService.criar(empresa).getId();
 
+            UsuarioDTO administrador = new UsuarioDTO();
+            administrador.setNome("Beatriz Nogueira");
+            administrador.setPerfis(Set.of(PerfilUsuario.ADMINISTRADOR));
+            administrador.setEmpresaId(empresaId);
+            administrador.setEmails(List.of(email("beatriz.nogueira@autobots.com.br")));
+            administrador.setCredenciais(List.of(credencial("admin", "admin2026")));
+            usuarioService.criar(administrador);
+
+            UsuarioDTO gerente = new UsuarioDTO();
+            gerente.setNome("Rafael Torres");
+            gerente.setPerfis(Set.of(PerfilUsuario.GERENTE));
+            gerente.setEmpresaId(empresaId);
+            gerente.setEmails(List.of(email("rafael.torres@autobots.com.br")));
+            gerente.setCredenciais(List.of(credencial("gerente", "gerente2026")));
+            usuarioService.criar(gerente);
+
             UsuarioDTO funcionario = new UsuarioDTO();
             funcionario.setNome("Carla Mendes");
-            funcionario.setPerfis(Set.of(PerfilUsuario.FUNCIONARIO));
+            funcionario.setPerfis(Set.of(PerfilUsuario.VENDEDOR));
             funcionario.setEmpresaId(empresaId);
             funcionario.setDocumentos(List.of(documento(TipoDocumento.CPF, "11144477735", data(2010, Calendar.MARCH, 2))));
             funcionario.setEmails(List.of(email("carla.mendes@autobots.com.br")));

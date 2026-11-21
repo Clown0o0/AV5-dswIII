@@ -7,6 +7,7 @@ import javax.validation.Valid;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -34,6 +35,9 @@ public class CredencialService {
 
     @Autowired
     private LocalizadorService localizador;
+
+    @Autowired
+    private PasswordEncoder codificador;
 
     private final CredencialAtualizador atualizador = new CredencialAtualizador();
 
@@ -65,6 +69,12 @@ public class CredencialService {
             throw new RegraNegocioException("O tipo informado não corresponde ao tipo da credencial com o id " + id);
         }
         atualizador.atualizar(credencial, dto);
+        if (dto instanceof CredencialUsuarioSenhaDTO) {
+            String senha = ((CredencialUsuarioSenhaDTO) dto).getSenha();
+            if (senha != null && !senha.isBlank()) {
+                ((CredencialUsuarioSenha) credencial).setSenha(codificador.encode(senha));
+            }
+        }
         return repositorio.saveAndFlush(credencial);
     }
 
@@ -75,6 +85,10 @@ public class CredencialService {
 
     public Credencial montar(CredencialDTO dto) {
         Credencial credencial = dto.paraEntidade();
+        if (credencial instanceof CredencialUsuarioSenha) {
+            CredencialUsuarioSenha usuarioSenha = (CredencialUsuarioSenha) credencial;
+            usuarioSenha.setSenha(codificador.encode(usuarioSenha.getSenha()));
+        }
         credencial.setCriacao(new Date());
         credencial.setInativo(Boolean.TRUE.equals(dto.getInativo()));
         return credencial;

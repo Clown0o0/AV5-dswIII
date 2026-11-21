@@ -17,19 +17,24 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.net.URI;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.hateoas.MediaTypes;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
+        "jwt.secret=segredo-de-teste-da-suite-automatizada-sem-uso-real-0123456789abcdefghijklmnopqrstuvwxyz",
+        "jwt.expiration=600000",
         "spring.datasource.url=jdbc:h2:mem:automanager;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE",
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa",
@@ -38,8 +43,24 @@ class ControlesTests {
 
     private static final AtomicInteger SEQUENCIA = new AtomicInteger(100);
 
+    private static String token;
+
     @Autowired
     private MockMvc mvc;
+
+    @BeforeEach
+    void autenticarComoAdministrador() throws Exception {
+        if (token == null) {
+            token = mvc.perform(post("/login").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"nomeUsuario\":\"admin\",\"senha\":\"admin2026\"}"))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getHeader(HttpHeaders.AUTHORIZATION);
+        }
+    }
+
+    private ResultActions executar(MockHttpServletRequestBuilder requisicao) throws Exception {
+        return mvc.perform(requisicao.header(HttpHeaders.AUTHORIZATION, token));
+    }
 
     private static class Cenario {
         String empresa;
@@ -52,11 +73,11 @@ class ControlesTests {
     }
 
     private ResultActions enviarPost(String rota, String corpo) throws Exception {
-        return mvc.perform(post(rota).contentType(MediaType.APPLICATION_JSON).accept(MediaTypes.HAL_JSON).content(corpo));
+        return executar(post(rota).contentType(MediaType.APPLICATION_JSON).accept(MediaTypes.HAL_JSON).content(corpo));
     }
 
     private ResultActions enviarPut(String rota, String corpo) throws Exception {
-        return mvc.perform(put(rota).contentType(MediaType.APPLICATION_JSON).accept(MediaTypes.HAL_JSON).content(corpo));
+        return executar(put(rota).contentType(MediaType.APPLICATION_JSON).accept(MediaTypes.HAL_JSON).content(corpo));
     }
 
     private String criar(String rota, String corpo, String recurso) throws Exception {
@@ -138,7 +159,7 @@ class ControlesTests {
     private Cenario cenario() throws Exception {
         Cenario c = new Cenario();
         c.empresa = criarEmpresa();
-        c.funcionario = criarUsuario("\"FUNCIONARIO\"", c.empresa);
+        c.funcionario = criarUsuario("\"VENDEDOR\"", c.empresa);
         c.cliente = criarUsuario("\"CLIENTE\"", c.empresa);
         c.veiculo = criarVeiculo(c.cliente);
         c.mercadoria = criarMercadoria(c.empresa);
@@ -148,13 +169,13 @@ class ControlesTests {
     }
 
     private void verificarCrud(String rota, String colecao, String location, String atualizacao, String campo, Object valor) throws Exception {
-        mvc.perform(get(rota).accept(MediaTypes.HAL_JSON))
+        executar(get(rota).accept(MediaTypes.HAL_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$._embedded." + colecao).isArray())
                 .andExpect(jsonPath("$._embedded." + colecao + "[0]._links.self.href").exists())
                 .andExpect(jsonPath("$._links.self.href", endsWith(rota)));
 
-        mvc.perform(get(location).accept(MediaTypes.HAL_JSON))
+        executar(get(location).accept(MediaTypes.HAL_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$._links.self.href", endsWith(location)))
                 .andExpect(jsonPath("$._links." + colecao + ".href", endsWith(rota)))
@@ -166,10 +187,10 @@ class ControlesTests {
                 .andExpect(jsonPath("$." + campo).value(valor))
                 .andExpect(jsonPath("$._links.self.href").exists());
 
-        mvc.perform(delete(location))
+        executar(delete(location))
                 .andExpect(status().isNoContent());
 
-        mvc.perform(get(location).accept(MediaTypes.HAL_JSON))
+        executar(get(location).accept(MediaTypes.HAL_JSON))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.mensagem").exists());
@@ -180,7 +201,7 @@ class ControlesTests {
         String location = criarEmpresa();
         String id = idDe(location);
 
-        mvc.perform(get(location).accept(MediaTypes.HAL_JSON))
+        executar(get(location).accept(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$.cadastro").exists())
                 .andExpect(jsonPath("$.telefones[0]._links.self.href").exists())
                 .andExpect(jsonPath("$.endereco._links.self.href").exists())
@@ -197,7 +218,7 @@ class ControlesTests {
 
     @Test
     void crudUsuario() throws Exception {
-        String location = criar("/usuarios", "{\"nome\":\"Ana Souza\",\"nomeSocial\":\"Ana\",\"perfis\":[\"CLIENTE\",\"FORNECEDOR\"],"
+        String location = criar("/usuarios", "{\"nome\":\"Ana Souza\",\"nomeSocial\":\"Ana\",\"perfis\":[\"CLIENTE\",\"VENDEDOR\"],"
                 + "\"documentos\":[{\"tipo\":\"CPF\",\"numero\":\"" + cpf() + "\",\"dataEmissao\":\"2015-05-10\"}],"
                 + "\"telefones\":[{\"ddd\":\"12\",\"numero\":\"99999-0000\"}],"
                 + "\"emails\":[{\"endereco\":\"ana" + numero() + "@teste.com\"}],"
@@ -206,10 +227,10 @@ class ControlesTests {
                 "usuarios");
         String id = idDe(location);
 
-        mvc.perform(get(location).accept(MediaTypes.HAL_JSON))
+        executar(get(location).accept(MediaTypes.HAL_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.perfis", hasSize(2)))
-                .andExpect(jsonPath("$.perfis", hasItem("FORNECEDOR")))
+                .andExpect(jsonPath("$.perfis", hasItem("VENDEDOR")))
                 .andExpect(jsonPath("$.documentos[0].tipo").value("CPF"))
                 .andExpect(jsonPath("$.documentos[0]._links.self.href").exists())
                 .andExpect(jsonPath("$.telefones[0]._links.self.href").exists())
@@ -222,7 +243,7 @@ class ControlesTests {
                 .andExpect(jsonPath("$._links.credenciais.href", endsWith("/usuarios/" + id + "/credenciais")))
                 .andExpect(content().string(not(containsString("senha"))));
 
-        mvc.perform(get(location + "/credenciais").accept(MediaTypes.HAL_JSON))
+        executar(get(location + "/credenciais").accept(MediaTypes.HAL_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$._embedded.credenciais", hasSize(1)))
                 .andExpect(jsonPath("$._links.usuario.href", endsWith(location)));
@@ -235,12 +256,12 @@ class ControlesTests {
         String usuario = criarUsuario("\"CLIENTE\"", null);
         String location = criar("/telefones", "{\"ddd\":\"11\",\"numero\":\"3333-4444\",\"usuarioId\":" + idDe(usuario) + "}", "telefones");
 
-        mvc.perform(get(usuario).accept(MediaTypes.HAL_JSON))
+        executar(get(usuario).accept(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$.telefones[0]._links.self.href", endsWith(location)));
 
         String empresa = criarEmpresa();
         criar("/telefones", "{\"ddd\":\"12\",\"numero\":\"3900-2000\",\"empresaId\":" + idDe(empresa) + "}", "telefones");
-        mvc.perform(get(empresa).accept(MediaTypes.HAL_JSON))
+        executar(get(empresa).accept(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$.telefones", hasSize(2)));
 
         verificarCrud("/telefones", "telefones", location, "{\"numero\":\"3333-5555\"}", "numero", "3333-5555");
@@ -257,12 +278,12 @@ class ControlesTests {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.mensagem", containsString("já possui endereço")));
 
-        mvc.perform(get(usuario).accept(MediaTypes.HAL_JSON))
+        executar(get(usuario).accept(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$.endereco._links.self.href", endsWith(location)));
 
         verificarCrud("/enderecos", "enderecos", location, "{\"cidade\":\"Jacarei\"}", "cidade", "Jacarei");
 
-        mvc.perform(get(usuario).accept(MediaTypes.HAL_JSON))
+        executar(get(usuario).accept(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$.endereco").doesNotExist());
     }
 
@@ -294,11 +315,11 @@ class ControlesTests {
 
     @Test
     void crudCredencialUsuarioSenha() throws Exception {
-        String usuario = criarUsuario("\"FUNCIONARIO\"", null);
+        String usuario = criarUsuario("\"VENDEDOR\"", null);
         String location = criar("/credenciais", "{\"tipo\":\"usuarioSenha\",\"nomeUsuario\":\"func" + numero() + "\",\"senha\":\"senha123\",\"usuarioId\":"
                 + idDe(usuario) + "}", "credenciais");
 
-        mvc.perform(get(location).accept(MediaTypes.HAL_JSON))
+        executar(get(location).accept(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$.tipo").value("usuarioSenha"))
                 .andExpect(jsonPath("$.criacao").exists())
                 .andExpect(jsonPath("$.inativo").value(false))
@@ -317,7 +338,7 @@ class ControlesTests {
         String location = criar("/credenciais", "{\"tipo\":\"codigoBarra\",\"codigo\":\"78900000" + numero() + "\",\"usuarioId\":"
                 + idDe(usuario) + "}", "credenciais");
 
-        mvc.perform(get("/credenciais").accept(MediaTypes.HAL_JSON))
+        executar(get("/credenciais").accept(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$._embedded.credenciais[?(@.tipo == 'codigoBarra')]").exists())
                 .andExpect(jsonPath("$._embedded.credenciais[?(@.tipo == 'usuarioSenha')]").exists())
                 .andExpect(content().string(not(containsString("senha"))));
@@ -329,24 +350,22 @@ class ControlesTests {
     @Test
     void crudMercadoria() throws Exception {
         String empresa = criarEmpresa();
-        String fornecedor = criarUsuario("\"FORNECEDOR\"", null);
+        String fornecedor = criarUsuario("\"GERENTE\"", null);
         String location = criar("/mercadorias", "{\"nome\":\"Vela de ignicao\",\"validade\":\"2034-06-30\",\"fabricao\":\"2025-06-30\","
                 + "\"quantidade\":25,\"valor\":32.9,\"empresaId\":" + idDe(empresa) + ",\"fornecedorId\":" + idDe(fornecedor) + "}", "mercadorias");
 
-        mvc.perform(get(location).accept(MediaTypes.HAL_JSON))
+        executar(get(location).accept(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$.fabricao").value("2025-06-30"))
                 .andExpect(jsonPath("$._links.empresa.href", endsWith(empresa)))
                 .andExpect(jsonPath("$._links.fornecedor.href", endsWith(fornecedor)));
-        mvc.perform(get(empresa + "/mercadorias").accept(MediaTypes.HAL_JSON))
+        executar(get(empresa + "/mercadorias").accept(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$._embedded.mercadorias", hasSize(1)));
-        mvc.perform(get(fornecedor).accept(MediaTypes.HAL_JSON))
+        executar(get(fornecedor).accept(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$.mercadorias[0]._links.self.href", endsWith(location)));
 
-        String cliente = criarUsuario("\"CLIENTE\"", null);
         enviarPost("/mercadorias", "{\"nome\":\"Correia\",\"validade\":\"2034-06-30\",\"fabricao\":\"2025-06-30\",\"quantidade\":1,\"valor\":10,"
-                + "\"empresaId\":" + idDe(empresa) + ",\"fornecedorId\":" + idDe(cliente) + "}")
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.mensagem", containsString("FORNECEDOR")));
+                + "\"empresaId\":" + idDe(empresa) + ",\"fornecedorId\":999999}")
+                .andExpect(status().isNotFound());
 
         verificarCrud("/mercadorias", "mercadorias", location, "{\"quantidade\":30}", "quantidade", 30);
     }
@@ -356,9 +375,9 @@ class ControlesTests {
         String empresa = criarEmpresa();
         String location = criarServico(empresa);
 
-        mvc.perform(get(location).accept(MediaTypes.HAL_JSON))
+        executar(get(location).accept(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$._links.empresa.href", endsWith(empresa)));
-        mvc.perform(get(empresa + "/servicos").accept(MediaTypes.HAL_JSON))
+        executar(get(empresa + "/servicos").accept(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$._embedded.servicos", hasSize(1)));
 
         verificarCrud("/servicos", "servicos", location, "{\"valor\":95.0}", "valor", 95.0);
@@ -369,11 +388,11 @@ class ControlesTests {
         String proprietario = criarUsuario("\"CLIENTE\"", null);
         String location = criarVeiculo(proprietario);
 
-        mvc.perform(get(location).accept(MediaTypes.HAL_JSON))
+        executar(get(location).accept(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$._links.proprietario.href", endsWith(proprietario)))
                 .andExpect(jsonPath("$._links.vendas.href", endsWith(location + "/vendas")))
                 .andExpect(jsonPath("$.proprietario").doesNotExist());
-        mvc.perform(get(proprietario + "/veiculos").accept(MediaTypes.HAL_JSON))
+        executar(get(proprietario + "/veiculos").accept(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$._embedded.veiculos", hasSize(1)));
 
         verificarCrud("/veiculos", "veiculos", location, "{\"modelo\":\"Fiat Pulse\",\"tipo\":\"SUV\"}", "tipo", "SUV");
@@ -386,21 +405,21 @@ class ControlesTests {
         String identificacao = "VND-T-EDIT-" + numero();
         verificarCrud("/vendas", "vendas", c.venda, "{\"identificacao\":\"" + identificacao + "\"}", "identificacao", identificacao);
 
-        mvc.perform(get(c.cliente + "/vendas").accept(MediaTypes.HAL_JSON))
+        executar(get(c.cliente + "/vendas").accept(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$._embedded").doesNotExist());
     }
 
     @Test
     void fluxoCompleto() throws Exception {
         String empresa = criarEmpresa();
-        String funcionario = criar(empresa + "/usuarios", "{\"nome\":\"Bruno Lima\",\"perfis\":[\"FUNCIONARIO\"]}", "usuarios");
-        String cliente = criar("/usuarios", "{\"nome\":\"Joana Prado\",\"perfis\":[\"CLIENTE\",\"FORNECEDOR\"]}", "usuarios");
+        String funcionario = criar(empresa + "/usuarios", "{\"nome\":\"Bruno Lima\",\"perfis\":[\"VENDEDOR\"]}", "usuarios");
+        String cliente = criar("/usuarios", "{\"nome\":\"Joana Prado\",\"perfis\":[\"CLIENTE\",\"VENDEDOR\"]}", "usuarios");
 
         enviarPut(empresa + "/usuarios/" + idDe(cliente), "")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$._links.empresa.href", endsWith(empresa)));
 
-        mvc.perform(get(empresa + "/usuarios").accept(MediaTypes.HAL_JSON))
+        executar(get(empresa + "/usuarios").accept(MediaTypes.HAL_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$._embedded.usuarios", hasSize(2)))
                 .andExpect(jsonPath("$._links.empresa.href", endsWith(empresa)));
@@ -412,7 +431,7 @@ class ControlesTests {
         c.servico = criarServico(empresa);
         String venda = criar("/vendas", corpoVenda("VND-F-" + numero(), c, cliente, funcionario, c.veiculo), "vendas");
 
-        String clienteHref = mvc.perform(get(venda).accept(MediaTypes.HAL_JSON))
+        String clienteHref = executar(get(venda).accept(MediaTypes.HAL_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.cadastro").exists())
                 .andExpect(jsonPath("$.mercadorias[0]._links.self.href", endsWith(c.mercadoria)))
@@ -423,22 +442,22 @@ class ControlesTests {
                 .andExpect(jsonPath("$._links.empresa.href", endsWith(empresa)))
                 .andReturn().getResponse().getContentAsString().replaceAll(".*\"cliente\":\\{\"href\":\"([^\"]+)\".*", "$1");
 
-        mvc.perform(get(URI.create(clienteHref).getPath()).accept(MediaTypes.HAL_JSON))
+        executar(get(URI.create(clienteHref).getPath()).accept(MediaTypes.HAL_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.perfis", hasItem("CLIENTE")));
 
-        mvc.perform(get(cliente + "/vendas").accept(MediaTypes.HAL_JSON))
+        executar(get(cliente + "/vendas").accept(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$._embedded.vendas", hasSize(1)));
-        mvc.perform(get(funcionario + "/vendas").accept(MediaTypes.HAL_JSON))
+        executar(get(funcionario + "/vendas").accept(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$._embedded.vendas", hasSize(1)));
-        mvc.perform(get(c.veiculo + "/vendas").accept(MediaTypes.HAL_JSON))
+        executar(get(c.veiculo + "/vendas").accept(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$._embedded.vendas[0]._links.self.href", endsWith(venda)));
-        mvc.perform(get(empresa + "/vendas").accept(MediaTypes.HAL_JSON))
+        executar(get(empresa + "/vendas").accept(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$._embedded.vendas", hasSize(1)));
 
-        mvc.perform(delete(empresa + "/usuarios/" + idDe(cliente)))
+        executar(delete(empresa + "/usuarios/" + idDe(cliente)))
                 .andExpect(status().isNoContent());
-        mvc.perform(get(empresa + "/usuarios").accept(MediaTypes.HAL_JSON))
+        executar(get(empresa + "/usuarios").accept(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$._embedded.usuarios", hasSize(1)));
     }
 
@@ -455,13 +474,13 @@ class ControlesTests {
 
         enviarPost("/vendas", corpoVenda("VND-E-" + numero(), c, c.cliente, c.cliente, c.veiculo))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.mensagem", containsString("perfil FUNCIONARIO")));
+                .andExpect(jsonPath("$.mensagem", containsString("perfil VENDEDOR ou GERENTE")));
 
         enviarPost("/vendas", corpoVenda("VND-E-" + numero(), c, c.cliente, c.funcionario, veiculoDeOutro))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.mensagem", containsString("não pertence ao cliente")));
 
-        String identificacao = mvc.perform(get(c.venda).accept(MediaTypes.HAL_JSON))
+        String identificacao = executar(get(c.venda).accept(MediaTypes.HAL_JSON))
                 .andReturn().getResponse().getContentAsString().replaceAll(".*\"identificacao\":\"([^\"]+)\".*", "$1");
         enviarPost("/vendas", corpoVenda(identificacao, c, c.cliente, c.funcionario, c.veiculo))
                 .andExpect(status().isConflict())
@@ -494,7 +513,7 @@ class ControlesTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.campos.perfis").value("A lista de perfis não pode ficar vazia"));
 
-        enviarPost("/usuarios", "{\"nome\":\"X\",\"perfis\":[\"GERENTE\"]}")
+        enviarPost("/usuarios", "{\"nome\":\"X\",\"perfis\":[\"FORNECEDOR\"]}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
 
@@ -544,7 +563,7 @@ class ControlesTests {
                 .andExpect(jsonPath("$.campos.funcionarioId").exists())
                 .andExpect(jsonPath("$.campos.empresaId").exists());
 
-        mvc.perform(get("/usuarios/abc").accept(MediaTypes.HAL_JSON))
+        executar(get("/usuarios/abc").accept(MediaTypes.HAL_JSON))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.mensagem", containsString("'id'")));
     }
@@ -553,36 +572,36 @@ class ControlesTests {
     void exclusaoDeRegistroReferenciado() throws Exception {
         Cenario c = cenario();
 
-        mvc.perform(delete(c.cliente))
+        executar(delete(c.cliente))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.mensagem", containsString("venda(s)")));
-        mvc.perform(delete(c.funcionario))
+        executar(delete(c.funcionario))
                 .andExpect(status().isConflict());
-        mvc.perform(delete(c.veiculo))
+        executar(delete(c.veiculo))
                 .andExpect(status().isConflict());
-        mvc.perform(delete(c.mercadoria))
+        executar(delete(c.mercadoria))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.mensagem", containsString("faz parte de uma venda")));
-        mvc.perform(delete(c.servico))
+        executar(delete(c.servico))
                 .andExpect(status().isConflict());
-        mvc.perform(delete(c.empresa))
+        executar(delete(c.empresa))
                 .andExpect(status().isConflict());
 
-        mvc.perform(delete(c.venda))
+        executar(delete(c.venda))
                 .andExpect(status().isNoContent());
-        mvc.perform(delete(c.cliente))
+        executar(delete(c.cliente))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.mensagem", containsString("veículo(s)")));
-        mvc.perform(delete(c.veiculo))
+        executar(delete(c.veiculo))
                 .andExpect(status().isNoContent());
-        mvc.perform(delete(c.mercadoria))
+        executar(delete(c.mercadoria))
                 .andExpect(status().isNoContent());
-        mvc.perform(delete(c.cliente))
+        executar(delete(c.cliente))
                 .andExpect(status().isNoContent());
-        mvc.perform(delete(c.funcionario))
+        executar(delete(c.funcionario))
                 .andExpect(status().isNoContent());
-        mvc.perform(delete(c.empresa))
+        executar(delete(c.empresa))
                 .andExpect(status().isNoContent());
     }
 
@@ -592,19 +611,19 @@ class ControlesTests {
         criar("/credenciais", "{\"tipo\":\"usuarioSenha\",\"nomeUsuario\":\"cli" + numero() + "\",\"senha\":\"naoAparece99\",\"usuarioId\":"
                 + idDe(c.cliente) + "}", "credenciais");
 
-        mvc.perform(get(c.venda).accept(MediaTypes.HAL_JSON))
+        executar(get(c.venda).accept(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$.cliente").doesNotExist())
                 .andExpect(jsonPath("$.funcionario").doesNotExist())
                 .andExpect(jsonPath("$.veiculo").doesNotExist());
-        mvc.perform(get(c.veiculo).accept(MediaTypes.HAL_JSON))
+        executar(get(c.veiculo).accept(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$.proprietario").doesNotExist())
                 .andExpect(jsonPath("$.vendas").doesNotExist());
-        mvc.perform(get(c.cliente).accept(MediaTypes.HAL_JSON))
+        executar(get(c.cliente).accept(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$.vendas").doesNotExist())
                 .andExpect(jsonPath("$.veiculos").doesNotExist());
 
         for (String rota : new String[] { "/usuarios", "/credenciais", "/vendas", "/veiculos", "/empresas", c.cliente, c.cliente + "/credenciais" }) {
-            mvc.perform(get(rota).accept(MediaTypes.HAL_JSON))
+            executar(get(rota).accept(MediaTypes.HAL_JSON))
                     .andExpect(status().isOk())
                     .andExpect(content().string(not(containsString("senha"))))
                     .andExpect(content().string(not(containsString("naoAparece99"))));
@@ -613,12 +632,14 @@ class ControlesTests {
 
     @Test
     void documentacaoOpenApi() throws Exception {
-        mvc.perform(get("/v3/api-docs"))
+        executar(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.info.title").value("AutoManager API"))
                 .andExpect(jsonPath("$.paths['/vendas']").exists())
-                .andExpect(jsonPath("$.paths['/empresas/{id}/usuarios']").exists());
-        mvc.perform(get("/swagger-ui/index.html"))
+                .andExpect(jsonPath("$.paths['/empresas/{id}/usuarios']").exists())
+                .andExpect(jsonPath("$.paths['/login']").exists())
+                .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.bearerFormat").value("JWT"));
+        executar(get("/swagger-ui/index.html"))
                 .andExpect(status().isOk());
     }
 }

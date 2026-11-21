@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.IanaLinkRelations;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.autobots.automanager.configuracao.Acesso;
 import com.autobots.automanager.dto.EmpresaDTO;
 import com.autobots.automanager.dto.UsuarioDTO;
 import com.autobots.automanager.entidades.Empresa;
@@ -38,6 +40,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 @RestController
+@PreAuthorize(Acesso.ADMINISTRADOR)
 @RequestMapping("/empresas")
 @Tag(name = "Empresas", description = "Rotas das empresas e dos seus usuários, mercadorias, serviços e vendas.")
 public class EmpresaControle {

@@ -117,8 +117,8 @@ public class VendaService {
         if (!cliente.getPerfis().contains(PerfilUsuario.CLIENTE)) {
             throw new RegraNegocioException("O usuário com o id " + cliente.getId() + " não possui o perfil CLIENTE");
         }
-        if (!funcionario.getPerfis().contains(PerfilUsuario.FUNCIONARIO)) {
-            throw new RegraNegocioException("O usuário com o id " + funcionario.getId() + " não possui o perfil FUNCIONARIO");
+        if (!funcionario.getPerfis().contains(PerfilUsuario.VENDEDOR) && !funcionario.getPerfis().contains(PerfilUsuario.GERENTE)) {
+            throw new RegraNegocioException("O usuário com o id " + funcionario.getId() + " não possui o perfil VENDEDOR ou GERENTE");
         }
         if (venda.getVeiculo() != null && !venda.getVeiculo().getProprietario().getId().equals(cliente.getId())) {
             throw new RegraNegocioException("O veículo com o id " + venda.getVeiculo().getId()
