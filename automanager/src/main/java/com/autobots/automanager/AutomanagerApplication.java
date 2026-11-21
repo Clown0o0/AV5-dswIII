@@ -88,7 +88,7 @@ public class AutomanagerApplication {
 
             UsuarioDTO funcionario = new UsuarioDTO();
             funcionario.setNome("Carla Mendes");
-            funcionario.setPerfis(Set.of(PerfilUsuario.VENDEDOR));
+            funcionario.setPerfis(Set.of(PerfilUsuario.VENDEDOR, PerfilUsuario.FUNCIONARIO));
             funcionario.setEmpresaId(empresaId);
             funcionario.setDocumentos(List.of(documento(TipoDocumento.CPF, "11144477735", data(2010, Calendar.MARCH, 2))));
             funcionario.setEmails(List.of(email("carla.mendes@autobots.com.br")));
@@ -109,6 +109,13 @@ public class AutomanagerApplication {
             cliente.setCredenciais(List.of(credencial("dom.pedro", "imperador1822")));
             Long clienteId = usuarioService.criar(cliente).getId();
 
+            UsuarioDTO fornecedor = new UsuarioDTO();
+            fornecedor.setNome("Distribuidora Freios Brasil");
+            fornecedor.setPerfis(Set.of(PerfilUsuario.FORNECEDOR));
+            fornecedor.setEmpresaId(empresaId);
+            fornecedor.setEmails(List.of(email("vendas@freiosbrasil.com.br")));
+            Long fornecedorId = usuarioService.criar(fornecedor).getId();
+
             VeiculoDTO veiculo = new VeiculoDTO();
             veiculo.setTipo(TipoVeiculo.SUV);
             veiculo.setModelo("Jeep Compass");
@@ -124,6 +131,7 @@ public class AutomanagerApplication {
             mercadoria.setQuantidade(40L);
             mercadoria.setValor(189.9);
             mercadoria.setEmpresaId(empresaId);
+            mercadoria.setFornecedorId(fornecedorId);
             Long mercadoriaId = mercadoriaService.criar(mercadoria).getId();
 
             ServicoDTO servico = new ServicoDTO();

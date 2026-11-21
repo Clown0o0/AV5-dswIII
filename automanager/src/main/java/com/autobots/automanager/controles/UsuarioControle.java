@@ -39,7 +39,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 
 @RestController
 @RequestMapping("/usuarios")
-@Tag(name = "Usuários", description = "Rotas dos usuários (administradores, gerentes, vendedores e clientes).")
+@Tag(name = "Usuários", description = "Rotas dos usuários (administradores, gerentes, vendedores e clientes, além dos tipos fornecedor e funcionário).")
 public class UsuarioControle {
 
     @Autowired

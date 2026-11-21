@@ -350,7 +350,7 @@ class ControlesTests {
     @Test
     void crudMercadoria() throws Exception {
         String empresa = criarEmpresa();
-        String fornecedor = criarUsuario("\"GERENTE\"", null);
+        String fornecedor = criarUsuario("\"FORNECEDOR\"", null);
         String location = criar("/mercadorias", "{\"nome\":\"Vela de ignicao\",\"validade\":\"2034-06-30\",\"fabricao\":\"2025-06-30\","
                 + "\"quantidade\":25,\"valor\":32.9,\"empresaId\":" + idDe(empresa) + ",\"fornecedorId\":" + idDe(fornecedor) + "}", "mercadorias");
 
@@ -366,6 +366,13 @@ class ControlesTests {
         enviarPost("/mercadorias", "{\"nome\":\"Correia\",\"validade\":\"2034-06-30\",\"fabricao\":\"2025-06-30\",\"quantidade\":1,\"valor\":10,"
                 + "\"empresaId\":" + idDe(empresa) + ",\"fornecedorId\":999999}")
                 .andExpect(status().isNotFound());
+
+        String cliente = criarUsuario("\"CLIENTE\"", null);
+        enviarPost("/mercadorias", "{\"nome\":\"Correia\",\"validade\":\"2034-06-30\",\"fabricao\":\"2025-06-30\",\"quantidade\":1,\"valor\":10,"
+                + "\"empresaId\":" + idDe(empresa) + ",\"fornecedorId\":" + idDe(cliente) + "}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.mensagem", containsString("perfil FORNECEDOR")));
 
         verificarCrud("/mercadorias", "mercadorias", location, "{\"quantidade\":30}", "quantidade", 30);
     }
@@ -513,7 +520,7 @@ class ControlesTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.campos.perfis").value("A lista de perfis não pode ficar vazia"));
 
-        enviarPost("/usuarios", "{\"nome\":\"X\",\"perfis\":[\"FORNECEDOR\"]}")
+        enviarPost("/usuarios", "{\"nome\":\"X\",\"perfis\":[\"SUPERVISOR\"]}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
 

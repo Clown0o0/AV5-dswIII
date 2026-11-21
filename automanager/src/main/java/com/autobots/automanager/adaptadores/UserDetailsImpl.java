@@ -2,6 +2,7 @@ package com.autobots.automanager.adaptadores;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -19,6 +20,9 @@ public class UserDetailsImpl implements UserDetails {
 
     private static final long serialVersionUID = 1L;
 
+    private static final Set<PerfilUsuario> PERFIS_DE_ACESSO = EnumSet.of(PerfilUsuario.ADMINISTRADOR, PerfilUsuario.GERENTE,
+            PerfilUsuario.VENDEDOR, PerfilUsuario.CLIENTE);
+
     private final Long usuarioId;
     private final String nomeUsuario;
     private final String senha;
@@ -33,6 +37,7 @@ public class UserDetailsImpl implements UserDetails {
         this.ativo = !credencial.isInativo();
         this.perfis = Collections.unmodifiableSet(new LinkedHashSet<>(usuario.getPerfis()));
         this.autoridades = perfis.stream()
+                .filter(PERFIS_DE_ACESSO::contains)
                 .map(perfil -> (GrantedAuthority) new SimpleGrantedAuthority("ROLE_" + perfil.name()))
                 .collect(Collectors.toUnmodifiableList());
     }

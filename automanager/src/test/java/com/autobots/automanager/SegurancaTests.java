@@ -207,6 +207,8 @@ class SegurancaTests {
         criar(carla, "/usuarios", "{\"nome\":\"Cliente da Carla " + numero() + "\",\"perfis\":[\"CLIENTE\"]}");
         como(carla, json(post("/usuarios"), "{\"nome\":\"Quer ser gerente\",\"perfis\":[\"GERENTE\"]}"))
                 .andExpect(status().isForbidden());
+        como(carla, json(post("/usuarios"), "{\"nome\":\"Fornecedor da Carla\",\"perfis\":[\"FORNECEDOR\"]}"))
+                .andExpect(status().isForbidden());
         como(carla, json(put("/usuarios/" + c.cliente), "{\"perfis\":[\"VENDEDOR\"]}"))
                 .andExpect(status().isForbidden());
         como(carla, json(put("/usuarios/" + idUsuario("carla.mendes")), "{\"perfis\":[\"GERENTE\"]}"))
@@ -269,6 +271,7 @@ class SegurancaTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$._embedded.usuarios[*].perfis[*]", not(hasItem("ADMINISTRADOR"))));
         criar(gerente, "/usuarios", "{\"nome\":\"Vendedor Novo " + numero() + "\",\"perfis\":[\"VENDEDOR\"]}");
+        criar(gerente, "/usuarios", "{\"nome\":\"Fornecedor Novo " + numero() + "\",\"perfis\":[\"FORNECEDOR\",\"FUNCIONARIO\"]}");
         como(gerente, get("/empresas"))
                 .andExpect(status().isForbidden());
     }

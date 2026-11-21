@@ -41,7 +41,7 @@ public class MercadoriaControle {
     @Autowired
     private AdicionadorLinkMercadoria adicionadorLink;
 
-    @Operation(summary = "Cadastra uma mercadoria na empresa (empresaId), com fornecedor opcional")
+    @Operation(summary = "Cadastra uma mercadoria na empresa (empresaId), com fornecedor opcional (usuário com perfil FORNECEDOR)")
     @PostMapping
     @PreAuthorize(Acesso.GESTAO)
     public ResponseEntity<Mercadoria> criar(@RequestBody @Valid MercadoriaDTO dto) {

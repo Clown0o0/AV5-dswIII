@@ -11,7 +11,7 @@
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-v5.6.1-6DB33F?style=flat&logo=springsecurity&logoColor=white)
 ![JJWT](https://img.shields.io/badge/JJWT-v0.11.5-000000?style=flat&logo=jsonwebtokens&logoColor=white)
 
-> API REST em **Spring Boot** da AutoBots para gestão de lojas de manutenção veicular e venda de autopeças: empresas, usuários (administradores, gerentes, vendedores e clientes), credenciais, veículos, mercadorias, serviços e vendas, com autenticação **JWT** (Spring Security) e autorização por perfil.
+> API REST em **Spring Boot** da AutoBots para gestão de lojas de manutenção veicular e venda de autopeças: empresas, usuários (administradores, gerentes, vendedores, clientes, fornecedores e funcionários), credenciais, veículos, mercadorias, serviços e vendas, com autenticação **JWT** (Spring Security) e autorização por perfil.
 
 ---
 
@@ -48,7 +48,7 @@ Atividade ATVIII ("atualização de base"): implementar o novo diagrama de class
 
 Atividade ATVIV ("atualização de segurança"): autenticação e autorização com **Spring Security + JWT**:
 
-- [x] Perfis `ADMINISTRADOR`, `GERENTE`, `VENDEDOR` e `CLIENTE` (Tabela 1 da atividade)
+- [x] Perfis de acesso `ADMINISTRADOR`, `GERENTE`, `VENDEDOR` e `CLIENTE` (Tabela 1 da atividade), mantendo os tipos `FORNECEDOR` e `FUNCIONARIO` da ATVIII
 - [x] Senha da credencial usuário/senha gravada com hash **BCrypt** (nunca devolvida no JSON)
 - [x] `POST /login` emite um **JWT HS512** (subject = nome de usuário, validade de 10 minutos) no header `Authorization`
 - [x] Filtro que valida o `Bearer` em cada requisição, sessão **STATELESS**, CORS habilitado e CSRF desligado
@@ -211,7 +211,7 @@ Windows (CMD): rode `curl -i -X POST http://localhost:8080/login -H "Content-Typ
 >
 > O token expira em **10 minutos** (`jwt.expiration=600000`). Depois disso a API volta a responder `401`: faça login de novo.
 
-A resposta traz os dados de exemplo cadastrados ao iniciar: a empresa **AutoBots São José** (com telefone e endereço), os quatro [usuários de exemplo](#usuários-de-exemplo-apenas-para-desenvolvimento) (a vendedora **Carla Mendes** e o cliente **Dom Pedro**, com CPF, RG, telefone, endereço e e-mail, entre eles), o veículo do Dom Pedro (Jeep Compass `BRA2E19`), uma mercadoria, um serviço e a venda `VND-2026-0001` ligando tudo. Trecho da resposta real (`200 OK`):
+A resposta traz os dados de exemplo cadastrados ao iniciar: a empresa **AutoBots São José** (com telefone e endereço), os [usuários de exemplo](#usuários-de-exemplo-apenas-para-desenvolvimento) (a vendedora **Carla Mendes** e o cliente **Dom Pedro**, com CPF, RG, telefone, endereço e e-mail, entre eles, e o fornecedor **Distribuidora Freios Brasil**), o veículo do Dom Pedro (Jeep Compass `BRA2E19`), uma mercadoria desse fornecedor, um serviço e a venda `VND-2026-0001` ligando tudo. Trecho da resposta real (`200 OK`):
 
 ```json
 {
@@ -282,7 +282,7 @@ java -jar target/automanager-0.0.1-SNAPSHOT.jar --spring.datasource.url=jdbc:h2:
 
 - **CRUD de todos os recursos** (empresa, usuário, telefone, endereço, documento, e-mail, credencial usuário/senha, credencial código de barras, mercadoria, serviço, veículo e venda): `POST` (`201` + `Location`), `GET` lista (`200`, `_embedded`), `GET` por id (`200`), `PUT` parcial (`200`), `DELETE` (`204`) e `GET` após `DELETE` (`404` com `ErroRespostaDTO`), sempre conferindo `_links.self`, a coleção, `atualizar`, `excluir` e os links para os relacionados.
 - **Fluxo completo**: empresa → usuário criado dentro da empresa → usuário vinculado depois → veículo → mercadoria → serviço → venda, seguindo `_links.cliente` da venda e conferindo `/usuarios/{id}/vendas`, `/veiculos/{id}/vendas`, `/empresas/{id}/vendas` e o desvínculo do usuário.
-- **Regras da venda**: cliente sem perfil `CLIENTE`, funcionário sem perfil `VENDEDOR` ou `GERENTE`, veículo de outro dono, venda sem itens (`400`), identificação duplicada (`409`) e participante inexistente (`404`).
+- **Regras da venda**: cliente sem perfil `CLIENTE`, funcionário sem perfil `VENDEDOR` ou `GERENTE`, veículo de outro dono, venda sem itens (`400`), identificação duplicada (`409`) e participante inexistente (`404`); na mercadoria, fornecedor sem perfil `FORNECEDOR` (`400`) e inexistente (`404`).
 - **POST inválido** (`400` com `mensagem`, `status` e `campos`): obrigatórios por grupo, placa fora do padrão (`@Placa`), CPF com dígito verificador errado (`@DocumentoValido`), item sem dono (`@DonoUnico`), data no futuro, e-mail inválido, enum/tipo de credencial inexistente, valores negativos e id não numérico.
 - **Exclusão de registro referenciado** (`409`): usuário com vendas/veículos, veículo com vendas, mercadoria e serviço presentes em venda e empresa com usuários; depois de excluir a venda, a exclusão em cadeia passa a responder `204`.
 - **Sem recursão e sem senha no JSON**: venda, veículo e usuário não trazem agregados aninhados, e nenhuma listagem contém `senha` nem o valor da senha.
@@ -292,9 +292,9 @@ A classe `SegurancaTests` cobre a segurança com os usuários de exemplo:
 
 - **Login**: credenciais corretas devolvem `200` com `Authorization: Bearer ...` utilizável; senha errada ou usuário inexistente devolvem `401` em JSON.
 - **401**: sem token, token malformado, token expirado e token assinado com outra chave.
-- **VENDEDOR**: só cria venda em que ele é o funcionário (`403` com outro funcionário), lista apenas as próprias vendas, não altera nem exclui venda, lê mas não cria mercadoria, só cria/altera usuários `CLIENTE` e não se promove; outro vendedor recebe `403` na venda da Carla.
+- **VENDEDOR**: só cria venda em que ele é o funcionário (`403` com outro funcionário), lista apenas as próprias vendas, não altera nem exclui venda, lê mas não cria mercadoria, só cria/altera usuários `CLIENTE` (nem `FORNECEDOR`) e não se promove; outro vendedor recebe `403` na venda da Carla.
 - **CLIENTE**: lê o próprio cadastro e veículos, vê só as próprias vendas, recebe `403` no cadastro de outro usuário, nas próprias credenciais, ao tentar virar administrador, ao criar usuários e em mercadorias.
-- **GERENTE**: não lê, altera, exclui nem cria `ADMINISTRADOR` (nem se promove), não vê administradores na listagem, cria vendedores, e faz CRUD de `/mercadorias`, `/servicos` e `/vendas` (cria, lista e altera); `/empresas` é só do administrador.
+- **GERENTE**: não lê, altera, exclui nem cria `ADMINISTRADOR` (nem se promove), não vê administradores na listagem, cria vendedores e fornecedores/funcionários, e faz CRUD de `/mercadorias`, `/servicos` e `/vendas` (cria, lista e altera); `/empresas` é só do administrador.
 
 ### Solução de problemas
 
@@ -328,6 +328,21 @@ A classe `SegurancaTests` cobre a segurança com os usuários de exemplo:
 | Sem token, token inválido, expirado ou de usuário removido | `401` `{"mensagem":"Autenticação necessária: informe um token JWT válido no header Authorization","status":401}` |
 | Perfil sem permissão para a rota ou para o registro | `403` `{"mensagem":"Acesso negado: o perfil do usuário não permite esta operação","status":403}` |
 
+### Perfis e tipos de usuário
+
+Os tipos de usuário da ATVIII (cliente, fornecedor, funcionário) foram mantidos; as permissões vêm dos perfis da ATVIV (Administrador, Gerente, Vendedor, Cliente).
+
+| Valor de `perfis` | Origem | Dá acesso? | Uso |
+| ----------------- | ------ | ---------- | --- |
+| `ADMINISTRADOR` | ATVIV | sim | acesso total |
+| `GERENTE` | ATVIV | sim | gestão de usuários (exceto administradores), serviços, vendas e mercadorias |
+| `VENDEDOR` | ATVIV | sim | atende clientes e registra as próprias vendas; pode ser o funcionário da venda |
+| `CLIENTE` | ATVIII e ATVIV | sim | consulta o próprio cadastro e as próprias compras; exigido do cliente da venda |
+| `FORNECEDOR` | ATVIII | não | exigido do `fornecedorId` da mercadoria |
+| `FUNCIONARIO` | ATVIII | não | identifica quem trabalha na empresa; para ser o funcionário da venda é preciso `VENDEDOR` ou `GERENTE` |
+
+Um usuário pode ter vários valores (ex.: a Carla é `VENDEDOR` e `FUNCIONARIO`). `FORNECEDOR` e `FUNCIONARIO` não geram role no token nem liberam rota: um usuário só com esses tipos não acessa nada. Administrador e gerente podem atribuí-los; o vendedor só cadastra `CLIENTE`.
+
 ### Usuários de exemplo (apenas para desenvolvimento)
 
 Criados pelo `Runner` a cada inicialização, com a senha gravada em BCrypt. **Servem só para testes locais**: não use essas senhas em nenhum ambiente real.
@@ -336,10 +351,11 @@ Criados pelo `Runner` a cada inicialização, com a senha gravada em BCrypt. **S
 | ------ | ---- | --------------------- | ----- |
 | `ADMINISTRADOR` | Beatriz Nogueira | `admin` | `admin2026` |
 | `GERENTE` | Rafael Torres | `gerente` | `gerente2026` |
-| `VENDEDOR` | Carla Mendes | `carla.mendes` | `oficina2026` |
+| `VENDEDOR` + `FUNCIONARIO` | Carla Mendes | `carla.mendes` | `oficina2026` |
 | `CLIENTE` | Dom Pedro | `dom.pedro` | `imperador1822` |
+| `FORNECEDOR` | Distribuidora Freios Brasil | sem login | — |
 
-A venda de exemplo `VND-2026-0001` tem a Carla como funcionária e o Dom Pedro como cliente.
+A venda de exemplo `VND-2026-0001` tem a Carla como funcionária e o Dom Pedro como cliente. A mercadoria de exemplo tem a Distribuidora Freios Brasil como fornecedora.
 
 ### Permissões por perfil
 
@@ -349,6 +365,7 @@ A venda de exemplo `VND-2026-0001` tem a Carla como funcionária e o Dom Pedro c
 | `GERENTE` | CRUD de usuários `GERENTE`, `VENDEDOR` e `CLIENTE` (e dos telefones, endereços, documentos, e-mails, credenciais e veículos deles); CRUD de `/servicos`, `/vendas` e `/mercadorias`. Não lê, altera nem remove usuário `ADMINISTRADOR` e não atribui esse perfil |
 | `VENDEDOR` | CRUD de usuários que têm apenas o perfil `CLIENTE` (e dos itens deles), sem poder atribuir outro perfil; `GET` de `/servicos` e `/mercadorias`; `POST /vendas` só com ele mesmo como `funcionarioId`; `GET` só das vendas em que ele é o funcionário |
 | `CLIENTE` | `GET` do próprio cadastro (`/usuarios/{id}` e seus telefones, endereço, documentos, e-mails e veículos); `GET` só das vendas em que ele é o cliente |
+| `FORNECEDOR`, `FUNCIONARIO` | nenhuma permissão própria (tipos de cadastro da ATVIII) |
 
 Regras gerais:
 
@@ -362,7 +379,7 @@ Regras gerais:
 
 Comandos executados com a aplicação recém-iniciada (H2) e respostas reais. Os ids partem de `2` porque o primeiro registro de cada recurso é o dos dados de exemplo. Os `_links` aparecem resumidos com `"...": "..."` onde se repetem.
 
-Todas as chamadas levam o token do **administrador** em `$TOKEN` (veja o [passo 6](#passo-a-passo) de Executando localmente; faça login de novo se passar de 10 minutos). Os usuários `1` a `4` são os [usuários de exemplo](#usuários-de-exemplo-apenas-para-desenvolvimento), por isso os novos usuários começam no `5`.
+Todas as chamadas levam o token do **administrador** em `$TOKEN` (veja o [passo 6](#passo-a-passo) de Executando localmente; faça login de novo se passar de 10 minutos). Os usuários `1` a `5` são os [usuários de exemplo](#usuários-de-exemplo-apenas-para-desenvolvimento) (o `5` é o fornecedor), por isso os novos usuários começam no `6`.
 
 Os comandos desta seção usam a sintaxe do **bash** (Linux, macOS, Git Bash ou WSL), com o JSON entre aspas simples. No Windows PowerShell ou CMD, esse formato não funciona: grave o JSON num arquivo e envie com `curl.exe ... -d "@arquivo.json"` (veja [Solução de problemas](#solução-de-problemas)), ou use o Swagger UI.
 
@@ -387,7 +404,7 @@ curl -H "Authorization: $TOKEN" -i -X POST http://localhost:8080/empresas/2/usua
 
 ```
 HTTP/1.1 201
-Location: http://localhost:8080/usuarios/5
+Location: http://localhost:8080/usuarios/6
 ```
 
 ```bash
@@ -396,7 +413,7 @@ curl -H "Authorization: $TOKEN" -i -X POST http://localhost:8080/usuarios -H "Co
 
 ```
 HTTP/1.1 201
-Location: http://localhost:8080/usuarios/6
+Location: http://localhost:8080/usuarios/7
 ```
 
 Um usuário pode ter mais de um perfil (ex.: `"perfis":["GERENTE","VENDEDOR"]`). Um usuário existente também pode ser vinculado depois com `PUT /empresas/2/usuarios/{usuarioId}`.
@@ -404,7 +421,7 @@ Um usuário pode ter mais de um perfil (ex.: `"perfis":["GERENTE","VENDEDOR"]`).
 **3) Criar a credencial do cliente** (o campo `tipo` escolhe a subclasse: `usuarioSenha` ou `codigoBarra`)
 
 ```bash
-curl -H "Authorization: $TOKEN" -X POST http://localhost:8080/credenciais -H "Content-Type: application/json" -d '{"tipo":"usuarioSenha","nomeUsuario":"helena.duarte","senha":"minhaSenha123","usuarioId":6}'
+curl -H "Authorization: $TOKEN" -X POST http://localhost:8080/credenciais -H "Content-Type: application/json" -d '{"tipo":"usuarioSenha","nomeUsuario":"helena.duarte","senha":"minhaSenha123","usuarioId":7}'
 ```
 
 `201 Created`. A senha é aceita na entrada, mas nunca volta no JSON:
@@ -422,7 +439,7 @@ curl -H "Authorization: $TOKEN" -X POST http://localhost:8080/credenciais -H "Co
     "credenciais": { "href": "http://localhost:8080/credenciais" },
     "atualizar": { "href": "http://localhost:8080/credenciais/5" },
     "excluir": { "href": "http://localhost:8080/credenciais/5" },
-    "usuario": { "href": "http://localhost:8080/usuarios/6" }
+    "usuario": { "href": "http://localhost:8080/usuarios/7" }
   }
 }
 ```
@@ -432,7 +449,7 @@ Para inativar: `curl -H "Authorization: $TOKEN" -X PUT http://localhost:8080/cre
 **4) Cadastrar o veículo do cliente**
 
 ```bash
-curl -H "Authorization: $TOKEN" -X POST http://localhost:8080/veiculos -H "Content-Type: application/json" -d '{"tipo":"HATCH","modelo":"Volkswagen Polo","placa":"FTA3C45","proprietarioId":6}'
+curl -H "Authorization: $TOKEN" -X POST http://localhost:8080/veiculos -H "Content-Type: application/json" -d '{"tipo":"HATCH","modelo":"Volkswagen Polo","placa":"FTA3C45","proprietarioId":7}'
 ```
 
 `201 Created` (`Location: http://localhost:8080/veiculos/2`):
@@ -448,7 +465,7 @@ curl -H "Authorization: $TOKEN" -X POST http://localhost:8080/veiculos -H "Conte
     "veiculos": { "href": "http://localhost:8080/veiculos" },
     "atualizar": { "href": "http://localhost:8080/veiculos/2" },
     "excluir": { "href": "http://localhost:8080/veiculos/2" },
-    "proprietario": { "href": "http://localhost:8080/usuarios/6" },
+    "proprietario": { "href": "http://localhost:8080/usuarios/7" },
     "vendas": { "href": "http://localhost:8080/veiculos/2/vendas" }
   }
 }
@@ -477,7 +494,7 @@ Location: http://localhost:8080/servicos/2
 **6) Registrar a venda** informando tudo por id
 
 ```bash
-curl -H "Authorization: $TOKEN" -i -X POST http://localhost:8080/vendas -H "Content-Type: application/json" -d '{"identificacao":"VND-2026-0002","empresaId":2,"clienteId":6,"funcionarioId":5,"veiculoId":2,"mercadorias":[2],"servicos":[2]}'
+curl -H "Authorization: $TOKEN" -i -X POST http://localhost:8080/vendas -H "Content-Type: application/json" -d '{"identificacao":"VND-2026-0002","empresaId":2,"clienteId":7,"funcionarioId":6,"veiculoId":2,"mercadorias":[2],"servicos":[2]}'
 ```
 
 ```
@@ -494,33 +511,33 @@ curl -H "Authorization: $TOKEN" http://localhost:8080/vendas/2
 A resposta completa está em [Exemplo de resposta](#exemplo-de-resposta). A partir dela:
 
 ```bash
-curl -H "Authorization: $TOKEN" http://localhost:8080/usuarios/6          # _links.cliente
-curl -H "Authorization: $TOKEN" http://localhost:8080/usuarios/5          # _links.funcionario
+curl -H "Authorization: $TOKEN" http://localhost:8080/usuarios/7          # _links.cliente
+curl -H "Authorization: $TOKEN" http://localhost:8080/usuarios/6          # _links.funcionario
 curl -H "Authorization: $TOKEN" http://localhost:8080/veiculos/2          # _links.veiculo
-curl -H "Authorization: $TOKEN" http://localhost:8080/usuarios/6/vendas   # _links.vendas do cliente
+curl -H "Authorization: $TOKEN" http://localhost:8080/usuarios/7/vendas   # _links.vendas do cliente
 curl -H "Authorization: $TOKEN" http://localhost:8080/empresas/2/usuarios # usuários da empresa (Marcos e Helena)
 ```
 
-Todas respondem `200 OK`. `GET /usuarios/6` traz os perfis, os itens embutidos (telefone, endereço, CPF, e-mail e credencial **sem a senha**) e os links `empresa`, `veiculos`, `vendas` e `credenciais`.
+Todas respondem `200 OK`. `GET /usuarios/7` traz os perfis, os itens embutidos (telefone, endereço, CPF, e-mail e credencial **sem a senha**) e os links `empresa`, `veiculos`, `vendas` e `credenciais`.
 
 **8) Regras em ação** (respostas reais)
 
 ```bash
-# cliente sem o perfil CLIENTE (usuário 5 é vendedor)
-curl -H "Authorization: $TOKEN" -X POST http://localhost:8080/vendas -H "Content-Type: application/json" -d '{"identificacao":"VND-2026-0003","empresaId":2,"clienteId":5,"funcionarioId":5,"mercadorias":[2]}'
-# 400 {"mensagem":"O usuário com o id 5 não possui o perfil CLIENTE","status":400}
+# cliente sem o perfil CLIENTE (usuário 6 é vendedor)
+curl -H "Authorization: $TOKEN" -X POST http://localhost:8080/vendas -H "Content-Type: application/json" -d '{"identificacao":"VND-2026-0003","empresaId":2,"clienteId":6,"funcionarioId":6,"mercadorias":[2]}'
+# 400 {"mensagem":"O usuário com o id 6 não possui o perfil CLIENTE","status":400}
 
 # veículo de outro dono (veículo 1 é do Dom Pedro)
-curl -H "Authorization: $TOKEN" -X POST http://localhost:8080/vendas -H "Content-Type: application/json" -d '{"identificacao":"VND-2026-0003","empresaId":2,"clienteId":6,"funcionarioId":5,"veiculoId":1,"servicos":[2]}'
-# 400 {"mensagem":"O veículo com o id 1 não pertence ao cliente com o id 6","status":400}
+curl -H "Authorization: $TOKEN" -X POST http://localhost:8080/vendas -H "Content-Type: application/json" -d '{"identificacao":"VND-2026-0003","empresaId":2,"clienteId":7,"funcionarioId":6,"veiculoId":1,"servicos":[2]}'
+# 400 {"mensagem":"O veículo com o id 1 não pertence ao cliente com o id 7","status":400}
 
 # identificação repetida
-curl -H "Authorization: $TOKEN" -X POST http://localhost:8080/vendas -H "Content-Type: application/json" -d '{"identificacao":"VND-2026-0002","empresaId":2,"clienteId":6,"funcionarioId":5,"servicos":[2]}'
+curl -H "Authorization: $TOKEN" -X POST http://localhost:8080/vendas -H "Content-Type: application/json" -d '{"identificacao":"VND-2026-0002","empresaId":2,"clienteId":7,"funcionarioId":6,"servicos":[2]}'
 # 409 {"mensagem":"Já existe uma venda com a identificação VND-2026-0002","status":409}
 
 # excluir registro referenciado
-curl -H "Authorization: $TOKEN" -X DELETE http://localhost:8080/usuarios/6
-# 409 {"mensagem":"O usuário com o id 6 possui 1 venda(s) registrada(s) e não pode ser excluído","status":409}
+curl -H "Authorization: $TOKEN" -X DELETE http://localhost:8080/usuarios/7
+# 409 {"mensagem":"O usuário com o id 7 possui 1 venda(s) registrada(s) e não pode ser excluído","status":409}
 curl -H "Authorization: $TOKEN" -X DELETE http://localhost:8080/mercadorias/2
 # 409 {"mensagem":"A mercadoria com o id 2 faz parte de uma venda e não pode ser excluída","status":409}
 
@@ -575,7 +592,7 @@ Particularidades de cada recurso:
 | `/empresas` | (aceita `telefones` e `endereco` embutidos) | `POST` `/empresas/{id}/usuarios` (cria usuário na empresa, `201`) · `GET` `/empresas/{id}/usuarios` · `PUT` `/empresas/{id}/usuarios/{usuarioId}` (vincula existente, `200`) · `DELETE` `/empresas/{id}/usuarios/{usuarioId}` (desvincula, `204`) · `GET` `/empresas/{id}/mercadorias`, `/servicos`, `/vendas` | tem usuários ou vendas |
 | `/usuarios` | `perfis` (`ADMINISTRADOR`, `GERENTE`, `VENDEDOR`, `CLIENTE`), `empresaId` opcional; aceita `telefones`, `endereco`, `documentos`, `emails` e `credenciais` embutidos | `GET` `/usuarios/{id}/veiculos`, `/vendas`, `/credenciais` | tem vendas, veículos ou mercadorias fornecidas |
 | `/veiculos` | `proprietarioId` | `GET` `/veiculos/{id}/vendas` | tem vendas |
-| `/mercadorias` | `empresaId`, `fornecedorId` opcional (qualquer usuário) | — | está em alguma venda |
+| `/mercadorias` | `empresaId`, `fornecedorId` opcional (usuário com perfil `FORNECEDOR`) | — | está em alguma venda |
 | `/servicos` | `empresaId` | — | está em alguma venda |
 | `/vendas` | `empresaId`, `clienteId`, `funcionarioId`, `veiculoId` (opcional), `mercadorias` e `servicos` (listas de ids) | — | — |
 | `/telefones` | `usuarioId` **ou** `empresaId` | — | — |
@@ -640,8 +657,8 @@ As respostas usam o formato HAL (`application/hal+json`; com `Accept: applicatio
 {
   "identificacao": "VND-2026-0002",
   "empresaId": 2,
-  "clienteId": 6,
-  "funcionarioId": 5,
+  "clienteId": 7,
+  "funcionarioId": 6,
   "veiculoId": 2,
   "mercadorias": [2],
   "servicos": [2]
@@ -696,19 +713,19 @@ Capturada da aplicação rodando: `GET /vendas/2` → `200 OK` (venda do passo a
     "vendas": { "href": "http://localhost:8080/vendas" },
     "atualizar": { "href": "http://localhost:8080/vendas/2" },
     "excluir": { "href": "http://localhost:8080/vendas/2" },
-    "cliente": { "href": "http://localhost:8080/usuarios/6" },
-    "funcionario": { "href": "http://localhost:8080/usuarios/5" },
+    "cliente": { "href": "http://localhost:8080/usuarios/7" },
+    "funcionario": { "href": "http://localhost:8080/usuarios/6" },
     "veiculo": { "href": "http://localhost:8080/veiculos/2" },
     "empresa": { "href": "http://localhost:8080/empresas/2" }
   }
 }
 ```
 
-Trecho de `GET /usuarios/6` → `200 OK`, mostrando a credencial polimórfica (já inativada) sem a senha:
+Trecho de `GET /usuarios/7` → `200 OK`, mostrando a credencial polimórfica (já inativada) sem a senha:
 
 ```json
 {
-  "id": 6,
+  "id": 7,
   "nome": "Helena Duarte",
   "nomeSocial": "Helena",
   "perfis": ["CLIENTE"],
@@ -723,19 +740,19 @@ Trecho de `GET /usuarios/6` → `200 OK`, mostrando a credencial polimórfica (j
       "ultimoAcesso": null,
       "inativo": true,
       "nomeUsuario": "helena.duarte",
-      "_links": { "...": "...", "usuario": { "href": "http://localhost:8080/usuarios/6" } }
+      "_links": { "...": "...", "usuario": { "href": "http://localhost:8080/usuarios/7" } }
     }
   ],
   "mercadorias": [],
   "_links": {
-    "self": { "href": "http://localhost:8080/usuarios/6" },
+    "self": { "href": "http://localhost:8080/usuarios/7" },
     "usuarios": { "href": "http://localhost:8080/usuarios" },
-    "atualizar": { "href": "http://localhost:8080/usuarios/6" },
-    "excluir": { "href": "http://localhost:8080/usuarios/6" },
+    "atualizar": { "href": "http://localhost:8080/usuarios/7" },
+    "excluir": { "href": "http://localhost:8080/usuarios/7" },
     "empresa": { "href": "http://localhost:8080/empresas/2" },
-    "veiculos": { "href": "http://localhost:8080/usuarios/6/veiculos" },
-    "vendas": { "href": "http://localhost:8080/usuarios/6/vendas" },
-    "credenciais": { "href": "http://localhost:8080/usuarios/6/credenciais" }
+    "veiculos": { "href": "http://localhost:8080/usuarios/7/veiculos" },
+    "vendas": { "href": "http://localhost:8080/usuarios/7/vendas" },
+    "credenciais": { "href": "http://localhost:8080/usuarios/7/credenciais" }
   }
 }
 ```
@@ -761,7 +778,7 @@ Falhas de validação retornam o `ErroRespostaDTO` com o mapa `campos` (campo �
   "status": 400,
   "campos": {
     "nome": "O nome do usuário deve ser informado",
-    "perfis": "Informe ao menos um perfil: ADMINISTRADOR, GERENTE, VENDEDOR ou CLIENTE"
+    "perfis": "Informe ao menos um perfil: ADMINISTRADOR, GERENTE, VENDEDOR, CLIENTE, FORNECEDOR ou FUNCIONARIO"
   }
 }
 ```
@@ -781,7 +798,7 @@ Os demais erros vêm de exceções customizadas (`RecursoNaoEncontradoException`
 | Situação | Status HTTP |
 | -------- | ----------- |
 | Campo obrigatório ausente, formato inválido, JSON malformado, enum ou `tipo` de credencial inexistente, id não numérico | `400` |
-| Regra de negócio: perfil incompatível na venda, veículo de outro dono, venda sem itens, item de outra empresa, funcionário da venda sem perfil `VENDEDOR` ou `GERENTE`, validade anterior à fabricação, tipo de credencial trocado no `PUT` | `400` |
+| Regra de negócio: perfil incompatível na venda, veículo de outro dono, venda sem itens, item de outra empresa, funcionário da venda sem perfil `VENDEDOR` ou `GERENTE`, fornecedor sem perfil `FORNECEDOR`, validade anterior à fabricação, tipo de credencial trocado no `PUT` | `400` |
 | Login com usuário/senha inválidos; rota protegida sem token, com token inválido ou expirado | `401` |
 | Perfil sem permissão para a rota ou para o registro (`@PreAuthorize`, `AccessDeniedException`) | `403` |
 | Registro não encontrado | `404` |
@@ -885,6 +902,8 @@ classDiagram
         GERENTE
         VENDEDOR
         CLIENTE
+        FORNECEDOR
+        FUNCIONARIO
     }
     class TipoDocumento {
         <<enumeration>>

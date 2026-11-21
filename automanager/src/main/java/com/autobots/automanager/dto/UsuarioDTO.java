@@ -25,7 +25,7 @@ public class UsuarioDTO {
     @Size(max = 100, message = "O nome social deve ter no máximo 100 caracteres")
     private String nomeSocial;
 
-    @NotEmpty(groups = Criacao.class, message = "Informe ao menos um perfil: ADMINISTRADOR, GERENTE, VENDEDOR ou CLIENTE")
+    @NotEmpty(groups = Criacao.class, message = "Informe ao menos um perfil: ADMINISTRADOR, GERENTE, VENDEDOR, CLIENTE, FORNECEDOR ou FUNCIONARIO")
     @Size(min = 1, groups = Atualizacao.class, message = "A lista de perfis não pode ficar vazia")
     private Set<@NotNull(message = "Perfil inválido") PerfilUsuario> perfis;
 
