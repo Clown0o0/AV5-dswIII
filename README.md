@@ -1,15 +1,7 @@
 # AutoManager — API AutoBots
 
-[![CI](https://github.com/Clown0o0/AV4-dswIII/actions/workflows/ci.yml/badge.svg)](https://github.com/Clown0o0/AV4-dswIII/actions/workflows/ci.yml)
-![Java](https://img.shields.io/badge/Java-v17-ED8B00?style=flat&logo=openjdk&logoColor=white)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-v2.6.3-6DB33F?style=flat&logo=springboot&logoColor=white)
-![Spring HATEOAS](https://img.shields.io/badge/Spring%20HATEOAS-v1.4.1-6DB33F?style=flat&logo=spring&logoColor=white)
-![Lombok](https://img.shields.io/badge/Lombok-v1.18.46-BC4521?style=flat)
-![Maven](https://img.shields.io/badge/Maven-v3.8.4-C71A36?style=flat&logo=apachemaven&logoColor=white)
-![MySQL Connector/J](https://img.shields.io/badge/MySQL%20Connector%2FJ-v8.0.28-4479A1?style=flat&logo=mysql&logoColor=white)
-![Spring Security](https://img.shields.io/badge/Spring%20Security-v5.6.1-6DB33F?style=flat&logo=springsecurity&logoColor=white)
-![JJWT](https://img.shields.io/badge/JJWT-v0.11.5-000000?style=flat&logo=jsonwebtokens&logoColor=white)
-![springdoc-openapi](https://img.shields.io/badge/springdoc--openapi-v1.6.15-85EA2D?style=flat&logo=swagger&logoColor=black)
+![JDK](https://img.shields.io/badge/JDK-17%2B-ED8B00?style=flat&logo=openjdk&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-8-4479A1?style=flat&logo=mysql&logoColor=white)
 
 > API REST em **Spring Boot** da AutoBots para gestão de lojas de manutenção veicular e venda de autopeças: empresas, usuários (administradores, gerentes, vendedores e clientes), credenciais, veículos, mercadorias, serviços e vendas, com autenticação **JWT** (Spring Security) e autorização por perfil.
 
