@@ -2,6 +2,10 @@ package com.autobots.automanager.jwt;
 
 import java.nio.charset.StandardCharsets;
 import java.security.Key;
+import java.util.Collection;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -13,6 +17,9 @@ import io.jsonwebtoken.security.Keys;
 public class ProvedorJwt {
 
     private static final int TAMANHO_MINIMO_SEGREDO = 64;
+
+    private static final Set<String> PERFIS_DE_ACESSO = Set.of("ROLE_ADMINISTRADOR", "ROLE_GERENTE", "ROLE_VENDEDOR",
+            "ROLE_CLIENTE");
 
     private final GeradorJwt gerador;
     private final AnalisadorJwt analisador;
@@ -28,8 +35,13 @@ public class ProvedorJwt {
         this.analisador = new AnalisadorJwt(chave);
     }
 
-    public String proverJwt(String nomeUsuario) {
-        return gerador.gerarJwt(nomeUsuario);
+    public String proverJwt(String nomeUsuario, Collection<String> perfis) {
+        List<String> perfisDeAcesso = perfis.stream()
+                .filter(PERFIS_DE_ACESSO::contains)
+                .distinct()
+                .sorted()
+                .collect(Collectors.toList());
+        return gerador.gerarJwt(nomeUsuario, perfisDeAcesso);
     }
 
     public boolean validarJwt(String jwt) {

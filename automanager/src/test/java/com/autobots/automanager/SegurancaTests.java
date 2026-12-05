@@ -1,5 +1,6 @@
 package com.autobots.automanager;
 
+import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
@@ -17,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
@@ -33,7 +35,9 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import com.autobots.automanager.repositorios.CredencialUsuarioSenhaRepositorio;
+import com.jayway.jsonpath.JsonPath;
 
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
@@ -122,6 +126,24 @@ class SegurancaTests {
         c.mercadoria = criar(c.admin, "/mercadorias", mercadoria(c.empresa));
         c.cliente = criar(c.admin, "/usuarios", "{\"nome\":\"Cliente Seg " + numero() + "\",\"perfis\":[\"CLIENTE\"]}");
         return c;
+    }
+
+    private String empresaDoUsuario(String token, String usuarioId) throws Exception {
+        String corpo = como(token, get("/usuarios/" + usuarioId))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String href = JsonPath.read(corpo, "$._links.empresa.href");
+        return href.substring(href.indexOf("/empresas/"));
+    }
+
+    private void assertPerfis(String token, String... perfis) {
+        Claims claims = Jwts.parserBuilder()
+                .setSigningKey(Keys.hmacShaKeyFor(segredo.getBytes(StandardCharsets.UTF_8)))
+                .build()
+                .parseClaimsJws(token.substring("Bearer ".length()))
+                .getBody();
+        List<?> claim = claims.get("perfis", List.class);
+        assertThat(claim, is(List.of(perfis)));
     }
 
     private String jwtAssinado(String chave, Date expiracao) {
@@ -272,7 +294,56 @@ class SegurancaTests {
                 .andExpect(jsonPath("$._embedded.usuarios[*].perfis[*]", not(hasItem("ADMINISTRADOR"))));
         criar(gerente, "/usuarios", "{\"nome\":\"Vendedor Novo " + numero() + "\",\"perfis\":[\"VENDEDOR\"]}");
         criar(gerente, "/usuarios", "{\"nome\":\"Fornecedor Novo " + numero() + "\",\"perfis\":[\"FORNECEDOR\",\"FUNCIONARIO\"]}");
+    }
+
+    @Test
+    void tokenTrazOsPerfisDeAcessoNaClaimPerfis() throws Exception {
+        assertPerfis(login("admin", "admin2026"), "ROLE_ADMINISTRADOR");
+        assertPerfis(login("gerente", "gerente2026"), "ROLE_GERENTE");
+        assertPerfis(login("carla.mendes", "oficina2026"), "ROLE_VENDEDOR");
+        assertPerfis(login("dom.pedro", "imperador1822"), "ROLE_CLIENTE");
+    }
+
+    @Test
+    void gerenteLeEmpresasSemVerAdministradoresEAdministradorContinuaUnicoAEscrever() throws Exception {
+        String admin = login("admin", "admin2026");
+        String gerente = login("gerente", "gerente2026");
+        String empresa = empresaDoUsuario(admin, idUsuario("admin"));
+
         como(gerente, get("/empresas"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._embedded.empresas[*]._links.self.href", hasItem(endsWith(empresa))));
+        como(gerente, get(empresa))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.servicos[0].cadastro").exists());
+        como(gerente, get(empresa + "/usuarios"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._embedded.usuarios[*].nome", hasItem("Rafael Torres")))
+                .andExpect(jsonPath("$._embedded.usuarios[*].perfis[*]", not(hasItem("ADMINISTRADOR"))));
+        como(admin, get(empresa + "/usuarios"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._embedded.usuarios[*].perfis[*]", hasItem("ADMINISTRADOR")));
+        como(gerente, get(empresa + "/mercadorias"))
+                .andExpect(status().isOk());
+        como(gerente, get(empresa + "/servicos"))
+                .andExpect(status().isOk());
+        como(gerente, get(empresa + "/vendas"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._embedded.vendas[*].identificacao", hasItem("VND-2026-0001")));
+        como(gerente, get("/empresas/999999"))
+                .andExpect(status().isNotFound());
+
+        como(gerente, json(post("/empresas"), "{\"razaoSocial\":\"Empresa do Gerente\"}"))
+                .andExpect(status().isForbidden());
+        como(gerente, json(put(empresa), "{\"nomeFantasia\":\"Trocado\"}"))
+                .andExpect(status().isForbidden());
+        como(gerente, json(post(empresa + "/usuarios"), "{\"nome\":\"Novo\",\"perfis\":[\"CLIENTE\"]}"))
+                .andExpect(status().isForbidden());
+        como(gerente, delete(empresa + "/usuarios/" + idUsuario("carla.mendes")))
+                .andExpect(status().isForbidden());
+        como(login("carla.mendes", "oficina2026"), get(empresa + "/usuarios"))
+                .andExpect(status().isForbidden());
+        como(login("dom.pedro", "imperador1822"), get("/empresas"))
                 .andExpect(status().isForbidden());
     }
 

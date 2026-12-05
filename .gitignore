@@ -29,3 +29,5 @@ test-output/
 
 .DS_Store
 Thumbs.db
+
+microsservicos/**/target/

@@ -1,6 +1,7 @@
 package com.autobots.automanager.filtros;
 
 import java.io.IOException;
+import java.util.stream.Collectors;
 
 import javax.servlet.FilterChain;
 import javax.servlet.http.HttpServletRequest;
@@ -13,6 +14,7 @@ import org.springframework.security.authentication.AuthenticationServiceExceptio
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 import com.autobots.automanager.configuracao.RespostaErroSeguranca;
@@ -53,7 +55,9 @@ public class FiltroAutenticacao extends UsernamePasswordAuthenticationFilter {
     @Override
     protected void successfulAuthentication(HttpServletRequest requisicao, HttpServletResponse resposta, FilterChain cadeia,
             Authentication autenticacao) {
-        String jwt = provedorJwt.proverJwt(autenticacao.getName());
+        String jwt = provedorJwt.proverJwt(autenticacao.getName(), autenticacao.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .collect(Collectors.toList()));
         resposta.setStatus(HttpStatus.OK.value());
         resposta.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + jwt);
     }

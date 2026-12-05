@@ -34,6 +34,7 @@ import com.autobots.automanager.modelo.AdicionadorLinkMercadoria;
 import com.autobots.automanager.modelo.AdicionadorLinkServico;
 import com.autobots.automanager.modelo.AdicionadorLinkUsuario;
 import com.autobots.automanager.modelo.AdicionadorLinkVenda;
+import com.autobots.automanager.service.AutorizacaoService;
 import com.autobots.automanager.service.EmpresaService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -47,6 +48,9 @@ public class EmpresaControle {
 
     @Autowired
     private EmpresaService service;
+
+    @Autowired
+    private AutorizacaoService autorizacao;
 
     @Autowired
     private AdicionadorLinkEmpresa adicionadorLink;
@@ -72,6 +76,7 @@ public class EmpresaControle {
     }
 
     @Operation(summary = "Lista as empresas")
+    @PreAuthorize(Acesso.GESTAO)
     @GetMapping
     public ResponseEntity<CollectionModel<Empresa>> listar() {
         List<Empresa> lista = service.listar();
@@ -80,6 +85,7 @@ public class EmpresaControle {
     }
 
     @Operation(summary = "Busca uma empresa pelo id")
+    @PreAuthorize(Acesso.GESTAO)
     @GetMapping("/{id}")
     public ResponseEntity<Empresa> buscar(@PathVariable Long id) {
         Empresa empresa = service.buscar(id);
@@ -110,10 +116,11 @@ public class EmpresaControle {
         return ResponseEntity.created(usuario.getRequiredLink(IanaLinkRelations.SELF).toUri()).body(usuario);
     }
 
-    @Operation(summary = "Lista os usuários da empresa")
+    @Operation(summary = "Lista os usuários da empresa (o gerente não vê administradores)")
+    @PreAuthorize(Acesso.GESTAO)
     @GetMapping("/{id}/usuarios")
     public ResponseEntity<CollectionModel<Usuario>> usuarios(@PathVariable Long id) {
-        List<Usuario> lista = service.usuarios(id);
+        List<Usuario> lista = autorizacao.filtrar(service.usuarios(id), autorizacao::podeLerUsuario);
         adicionadorUsuario.adicionarLink(lista);
         return ResponseEntity.ok(CollectionModel.of(lista, linkTo(methodOn(EmpresaControle.class).usuarios(id)).withSelfRel(),
                 linkTo(methodOn(EmpresaControle.class).buscar(id)).withRel("empresa")));
@@ -135,6 +142,7 @@ public class EmpresaControle {
     }
 
     @Operation(summary = "Lista as mercadorias da empresa")
+    @PreAuthorize(Acesso.GESTAO)
     @GetMapping("/{id}/mercadorias")
     public ResponseEntity<CollectionModel<Mercadoria>> mercadorias(@PathVariable Long id) {
         List<Mercadoria> lista = service.mercadorias(id);
@@ -144,6 +152,7 @@ public class EmpresaControle {
     }
 
     @Operation(summary = "Lista os serviços da empresa")
+    @PreAuthorize(Acesso.GESTAO)
     @GetMapping("/{id}/servicos")
     public ResponseEntity<CollectionModel<Servico>> servicos(@PathVariable Long id) {
         List<Servico> lista = service.servicos(id);
@@ -153,6 +162,7 @@ public class EmpresaControle {
     }
 
     @Operation(summary = "Lista as vendas da empresa")
+    @PreAuthorize(Acesso.GESTAO)
     @GetMapping("/{id}/vendas")
     public ResponseEntity<CollectionModel<Venda>> vendas(@PathVariable Long id) {
         List<Venda> lista = service.vendas(id);

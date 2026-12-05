@@ -17,5 +17,8 @@ public class ServicoAtualizador {
         if (!verificador.verificar(atualizacao.getDescricao())) {
             servico.setDescricao(atualizacao.getDescricao());
         }
+        if (atualizacao.getCadastro() != null) {
+            servico.setCadastro(atualizacao.getCadastro());
+        }
     }
 }

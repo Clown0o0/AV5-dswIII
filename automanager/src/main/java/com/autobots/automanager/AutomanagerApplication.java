@@ -138,6 +138,7 @@ public class AutomanagerApplication {
             servico.setNome("Troca de pastilhas de freio");
             servico.setDescricao("Mão de obra para substituição das pastilhas dianteiras");
             servico.setValor(120.0);
+            servico.setCadastro(new Date());
             servico.setEmpresaId(empresaId);
             Long servicoId = servicoService.criar(servico).getId();
 

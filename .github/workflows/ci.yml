@@ -24,3 +24,5 @@ jobs:
           java-version: ${{ matrix.java }}
           cache: maven
       - run: ./mvnw -B clean package
+      - run: ./mvnw -B clean package
+        working-directory: microsservicos

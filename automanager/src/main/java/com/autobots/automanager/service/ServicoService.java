@@ -1,5 +1,6 @@
 package com.autobots.automanager.service;
 
+import java.util.Date;
 import java.util.List;
 
 import javax.validation.Valid;
@@ -41,6 +42,9 @@ public class ServicoService {
         Empresa empresa = localizador.empresa(dto.getEmpresaId());
         Servico servico = new Servico();
         atualizador.atualizar(servico, dto);
+        if (servico.getCadastro() == null) {
+            servico.setCadastro(new Date());
+        }
         repositorio.save(servico);
         empresa.getServicos().add(servico);
         servico.setEmpresaId(empresa.getId());

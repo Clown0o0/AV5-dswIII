@@ -4,6 +4,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -383,7 +384,17 @@ class ControlesTests {
         String location = criarServico(empresa);
 
         executar(get(location).accept(MediaTypes.HAL_JSON))
+                .andExpect(jsonPath("$.cadastro", matchesPattern("\\d{2}/\\d{2}/\\d{4} \\d{2}:\\d{2}")))
                 .andExpect(jsonPath("$._links.empresa.href", endsWith(empresa)));
+        String comData = criar("/servicos", "{\"nome\":\"Revisao\",\"valor\":150.0,\"cadastro\":\"10/01/2026 08:30\",\"empresaId\":"
+                + idDe(empresa) + "}", "servicos");
+        executar(get(comData).accept(MediaTypes.HAL_JSON))
+                .andExpect(jsonPath("$.cadastro").value("10/01/2026 08:30"));
+        enviarPut(comData, "{\"cadastro\":\"11/01/2026 09:00\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cadastro").value("11/01/2026 09:00"));
+        executar(delete(comData))
+                .andExpect(status().isNoContent());
         executar(get(empresa + "/servicos").accept(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$._embedded.servicos", hasSize(1)));
 

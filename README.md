@@ -1,6 +1,6 @@
 # AutoManager — API AutoBots
 
-[![CI](https://github.com/Clown0o0/AV4-dswIII/actions/workflows/ci.yml/badge.svg)](https://github.com/Clown0o0/AV4-dswIII/actions/workflows/ci.yml)
+[![CI](https://github.com/Clown0o0/AV5-dswIII/actions/workflows/ci.yml/badge.svg)](https://github.com/Clown0o0/AV5-dswIII/actions/workflows/ci.yml)
 ![Java](https://img.shields.io/badge/Java-v17-ED8B00?style=flat&logo=openjdk&logoColor=white)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-v2.6.3-6DB33F?style=flat&logo=springboot&logoColor=white)
 ![Spring HATEOAS](https://img.shields.io/badge/Spring%20HATEOAS-v1.4.1-6DB33F?style=flat&logo=spring&logoColor=white)
@@ -11,7 +11,7 @@
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-v5.6.1-6DB33F?style=flat&logo=springsecurity&logoColor=white)
 ![JJWT](https://img.shields.io/badge/JJWT-v0.11.5-000000?style=flat&logo=jsonwebtokens&logoColor=white)
 
-> API REST em **Spring Boot** da AutoBots para gestão de lojas de manutenção veicular e venda de autopeças: empresas, usuários (administradores, gerentes, vendedores, clientes, fornecedores e funcionários), credenciais, veículos, mercadorias, serviços e vendas, com autenticação **JWT** (Spring Security) e autorização por perfil.
+> API REST em **Spring Boot** da AutoBots para gestão de lojas de manutenção veicular e venda de autopeças: empresas, usuários (administradores, gerentes, vendedores, clientes, fornecedores e funcionários), credenciais, veículos, mercadorias, serviços e vendas, com autenticação **JWT** (Spring Security) e autorização por perfil, mais cinco **microsserviços** de relatórios que consomem o AutoManager (ATVV).
 
 ---
 
@@ -29,9 +29,10 @@
 10. [Exemplo de resposta](#exemplo-de-resposta)
 11. [Validações e erros](#validações-e-erros)
 12. [Documentação (Swagger)](#documentação-swagger)
-13. [Diagrama das entidades](#diagrama-das-entidades)
-14. [Notas](#notas)
-15. [Autor](#autor)
+13. [Microsserviços (ATVV)](#microsserviços-atvv)
+14. [Diagrama das entidades](#diagrama-das-entidades)
+15. [Notas](#notas)
+16. [Autor](#autor)
 
 ---
 
@@ -55,6 +56,14 @@ Atividade ATVIV ("atualização de segurança"): autenticação e autorização 
 - [x] Autorização por perfil com `@PreAuthorize` nos controles e regras por objeto (dono do cadastro, vendedor/cliente da venda) no `AutorizacaoService`
 - [x] Respostas `401` e `403` no mesmo formato `ErroRespostaDTO`, e esquema Bearer JWT no Swagger (botão **Authorize**)
 
+Atividade ATVV ("microsserviços"): cinco APIs independentes que consomem o AutoManager (veja [Microsserviços (ATVV)](#microsserviços-atvv)):
+
+- [x] `clientes`, `funcionarios`, `catalogo`, `vendas` (itens vendidos por período) e `veiculos` (veículos atendidos), cada uma um Spring Boot próprio (portas 8081 a 8085), por empresa e de todas as empresas
+- [x] Comunicação com o AutoManager por **RestTemplate**, repassando o token recebido
+- [x] Cada microsserviço valida o JWT (mesmo `JWT_SECRET`) e libera só `ADMINISTRADOR` e `GERENTE`, com erros no formato `ErroRespostaDTO`
+- [x] No AutoManager: claim `perfis` no token, `cadastro` no serviço e leitura de `/empresas` pelo gerente
+- [x] Swagger em cada microsserviço e testes com MockMvc e `MockRestServiceServer`
+
 ## Organização do código
 
 ```
@@ -73,6 +82,23 @@ com.autobots.automanager
 ├── adaptadores    # UserDetailsImpl e UserDetailsServiceImpl sobre a credencial
 └── configuracao   # Seguranca, CodificadorSenha (BCrypt), Acesso, RespostaErroSeguranca e OpenApiConfig
 ```
+
+Os microsserviços da ATVV ficam em `microsservicos/`, um projeto Maven multi-módulo com Maven Wrapper próprio:
+
+```
+microsservicos
+├── pom.xml          # pai: Spring Boot 2.6.3, Java 17, módulos abaixo
+├── comum            # biblioteca: FiltroJwt e ConfiguracaoSeguranca, AutomanagerApi (RestTemplate),
+│                    # Hal, ErroRespostaDTO/TratadorErros, ConfiguracaoOpenApi e DTOs compartilhados;
+│                    # nos testes, TesteApi, TokensTeste e RespostasAutomanager (test-jar)
+├── clientes         # :8081  /clientes
+├── funcionarios     # :8082  /funcionarios
+├── catalogo         # :8083  /catalogo
+├── vendas           # :8084  /itens-vendidos
+└── veiculos         # :8085  /veiculos-atendidos
+```
+
+Cada app tem `controle`, `servico` e `dto`, e sobe varrendo o pacote `com.autobots.microsservicos` (o dele e o do `comum`).
 
 ## Executando localmente
 
@@ -112,8 +138,8 @@ Os comandos abaixo foram testados no Windows (PowerShell e CMD) e no Git Bash, c
 **1) Clone o repositório e entre na pasta do projeto**
 
 ```bash
-git clone https://github.com/Clown0o0/AV4-dswIII.git
-cd AV4-dswIII/automanager
+git clone https://github.com/Clown0o0/AV5-dswIII.git
+cd AV5-dswIII/automanager
 ```
 
 **2) Confira as versões**
@@ -278,7 +304,7 @@ java -jar target/automanager-0.0.1-SNAPSHOT.jar --spring.datasource.url=jdbc:h2:
 
 ### Testes automatizados
 
-`.\mvnw.cmd clean package` (Windows) ou `./mvnw clean package` (Linux/macOS) roda os 27 testes com H2 em memória, configurado por `@TestPropertySource`; não é preciso ter MySQL nem definir `JWT_SECRET`, porque os testes trazem um segredo próprio, usado só na suíte. A suíte (27/27) e o passo a passo deste README (login dos quatro perfis, `401` e `403`, senha gravada como hash BCrypt) também foram validados contra um MySQL 8.0.46 real, num banco de teste separado e com a conexão informada só por variáveis de ambiente. A classe `ControlesTests` (MockMvc, autenticada com o token do `admin` obtido em `POST /login`) cobre:
+`.\mvnw.cmd clean package` (Windows) ou `./mvnw clean package` (Linux/macOS) roda os 29 testes do AutoManager com H2 em memória, configurado por `@TestPropertySource`; não é preciso ter MySQL nem definir `JWT_SECRET`, porque os testes trazem um segredo próprio, usado só na suíte. Na ATVIV, a suíte (então com 27 testes) e o passo a passo deste README (login dos quatro perfis, `401` e `403`, senha gravada como hash BCrypt) foram validados contra um MySQL 8.0.46 real, num banco de teste separado e com a conexão informada só por variáveis de ambiente. A classe `ControlesTests` (MockMvc, autenticada com o token do `admin` obtido em `POST /login`) cobre:
 
 - **CRUD de todos os recursos** (empresa, usuário, telefone, endereço, documento, e-mail, credencial usuário/senha, credencial código de barras, mercadoria, serviço, veículo e venda): `POST` (`201` + `Location`), `GET` lista (`200`, `_embedded`), `GET` por id (`200`), `PUT` parcial (`200`), `DELETE` (`204`) e `GET` após `DELETE` (`404` com `ErroRespostaDTO`), sempre conferindo `_links.self`, a coleção, `atualizar`, `excluir` e os links para os relacionados.
 - **Fluxo completo**: empresa → usuário criado dentro da empresa → usuário vinculado depois → veículo → mercadoria → serviço → venda, seguindo `_links.cliente` da venda e conferindo `/usuarios/{id}/vendas`, `/veiculos/{id}/vendas`, `/empresas/{id}/vendas` e o desvínculo do usuário.
@@ -294,7 +320,10 @@ A classe `SegurancaTests` cobre a segurança com os usuários de exemplo:
 - **401**: sem token, token malformado, token expirado e token assinado com outra chave.
 - **VENDEDOR**: só cria venda em que ele é o funcionário (`403` com outro funcionário), lista apenas as próprias vendas, não altera nem exclui venda, lê mas não cria mercadoria, só cria/altera usuários `CLIENTE` (nem `FORNECEDOR`) e não se promove; outro vendedor recebe `403` na venda da Carla.
 - **CLIENTE**: lê o próprio cadastro e veículos, vê só as próprias vendas, recebe `403` no cadastro de outro usuário, nas próprias credenciais, ao tentar virar administrador, ao criar usuários e em mercadorias.
-- **GERENTE**: não lê, altera, exclui nem cria `ADMINISTRADOR` (nem se promove), não vê administradores na listagem, cria vendedores e fornecedores/funcionários, e faz CRUD de `/mercadorias`, `/servicos` e `/vendas` (cria, lista e altera); `/empresas` é só do administrador.
+- **GERENTE**: não lê, altera, exclui nem cria `ADMINISTRADOR` (nem se promove), não vê administradores na listagem, cria vendedores e fornecedores/funcionários, e faz CRUD de `/mercadorias`, `/servicos` e `/vendas` (cria, lista e altera); lê `/empresas` e suas sub-rotas (sem ver administradores em `/empresas/{id}/usuarios`), mas não cria, altera nem exclui empresa nem vínculo de usuário.
+- **Token**: a claim `perfis` traz só as roles de acesso do usuário (`ROLE_ADMINISTRADOR`, `ROLE_GERENTE`, `ROLE_VENDEDOR`, `ROLE_CLIENTE`).
+
+Os testes dos microsserviços estão em [Testes dos microsserviços](#testes-dos-microsserviços).
 
 ### Solução de problemas
 
@@ -319,7 +348,7 @@ A classe `SegurancaTests` cobre a segurança com os usuários de exemplo:
 ### Como funciona a autenticação
 
 1. O cliente envia `POST /login` com `{"nomeUsuario": "...", "senha": "..."}`. O `FiltroAutenticacao` confere a senha contra o hash BCrypt da `CredencialUsuarioSenha` (credencial inativa não entra).
-2. Com sucesso, a resposta é `200` com o header `Authorization: Bearer <jwt>`. O JWT é assinado com HS512 usando o `JWT_SECRET` e leva `sub` (nome de usuário), `iat` e `exp` (10 minutos, `jwt.expiration`). Com falha, `401` com `{"mensagem":"Usuário ou senha inválidos","status":401}`.
+2. Com sucesso, a resposta é `200` com o header `Authorization: Bearer <jwt>`. O JWT é assinado com HS512 usando o `JWT_SECRET` e leva `sub` (nome de usuário), `perfis` (roles de acesso do usuário, ex.: `["ROLE_GERENTE"]`), `iat` e `exp` (10 minutos, `jwt.expiration`). A claim `perfis` serve aos microsserviços; o próprio AutoManager não confia nela. Com falha, `401` com `{"mensagem":"Usuário ou senha inválidos","status":401}`.
 3. Em cada requisição, o `FiltroAutorizacao` valida assinatura e validade do token e carrega o usuário pelo `UserDetailsServiceImpl`. Os perfis (`ROLE_ADMINISTRADOR`, `ROLE_GERENTE`, ...) vêm do banco a cada requisição, não do token.
 4. Não há sessão no servidor (`STATELESS`), o CSRF está desligado (API sem cookies) e o CORS aceita qualquer origem, expondo os headers `Authorization` e `Location`.
 
@@ -361,18 +390,19 @@ A venda de exemplo `VND-2026-0001` tem a Carla como funcionária e o Dom Pedro c
 
 | Perfil | Pode |
 | ------ | ---- |
-| `ADMINISTRADOR` | CRUD em toda a aplicação, inclusive `/empresas` e usuários `ADMINISTRADOR` |
-| `GERENTE` | CRUD de usuários `GERENTE`, `VENDEDOR` e `CLIENTE` (e dos telefones, endereços, documentos, e-mails, credenciais e veículos deles); CRUD de `/servicos`, `/vendas` e `/mercadorias`. Não lê, altera nem remove usuário `ADMINISTRADOR` e não atribui esse perfil |
-| `VENDEDOR` | CRUD de usuários que têm apenas o perfil `CLIENTE` (e dos itens deles), sem poder atribuir outro perfil; `GET` de `/servicos` e `/mercadorias`; `POST /vendas` só com ele mesmo como `funcionarioId`; `GET` só das vendas em que ele é o funcionário |
-| `CLIENTE` | `GET` do próprio cadastro (`/usuarios/{id}` e seus telefones, endereço, documentos, e-mails e veículos); `GET` só das vendas em que ele é o cliente |
+| `ADMINISTRADOR` | CRUD em toda a aplicação, inclusive `/empresas` e usuários `ADMINISTRADOR`; as 10 rotas dos microsserviços |
+| `GERENTE` | CRUD de usuários `GERENTE`, `VENDEDOR` e `CLIENTE` (e dos telefones, endereços, documentos, e-mails, credenciais e veículos deles); CRUD de `/servicos`, `/vendas` e `/mercadorias`; `GET` de `/empresas`, `/empresas/{id}`, `/empresas/{id}/usuarios` (sem os administradores), `/empresas/{id}/mercadorias`, `/empresas/{id}/servicos` e `/empresas/{id}/vendas`; as 10 rotas dos microsserviços. Não lê, altera nem remove usuário `ADMINISTRADOR` e não atribui esse perfil |
+| `VENDEDOR` | CRUD de usuários que têm apenas o perfil `CLIENTE` (e dos itens deles), sem poder atribuir outro perfil; `GET` de `/servicos` e `/mercadorias`; `POST /vendas` só com ele mesmo como `funcionarioId`; `GET` só das vendas em que ele é o funcionário. Nos microsserviços, `403` |
+| `CLIENTE` | `GET` do próprio cadastro (`/usuarios/{id}` e seus telefones, endereço, documentos, e-mails e veículos); `GET` só das vendas em que ele é o cliente. Nos microsserviços, `403` |
 | `FORNECEDOR`, `FUNCIONARIO` | nenhuma permissão própria (tipos de cadastro da ATVIII) |
 
 Regras gerais:
 
-- O que a tabela não cita é só do `ADMINISTRADOR` (ex.: `/empresas/**`).
+- O que a tabela não cita é só do `ADMINISTRADOR` (ex.: `POST`, `PUT` e `DELETE` em `/empresas/**`).
 - As listagens devolvem apenas o que o perfil pode ver (ex.: `GET /vendas` do vendedor traz só as vendas dele); acessar um registro de outro dono responde `403`.
-- As sub-rotas de usuário (`/usuarios/{id}/veiculos`, `/vendas`, `/credenciais`) e os recursos `/telefones`, `/enderecos`, `/documentos`, `/emails`, `/credenciais` e `/veiculos` seguem a regra do usuário dono. Itens de empresa são só do administrador.
+- As sub-rotas de usuário (`/usuarios/{id}/veiculos`, `/vendas`, `/credenciais`) e os recursos `/telefones`, `/enderecos`, `/documentos`, `/emails`, `/credenciais` e `/veiculos` seguem a regra do usuário dono. Escrita em empresa e nos seus itens é só do administrador; o gerente só lê.
 - Ninguém se promove: o gerente não atribui `ADMINISTRADOR` (nem a si mesmo) e o vendedor não altera o próprio cadastro.
+- Os microsserviços da ATVV aceitam só `ADMINISTRADOR` e `GERENTE` e, como repassam o token, o AutoManager continua aplicando as regras acima a cada dado que eles buscam.
 - A regra por perfil fica em `@PreAuthorize` (`hasRole`/`hasAnyRole`) nos controles; a regra por registro fica no bean `autorizacao` (`service/AutorizacaoService`), chamado pelo próprio `@PreAuthorize` e pelas listagens.
 
 ## Passo a passo de uso da API
@@ -814,6 +844,151 @@ Com a aplicação rodando:
 
 A classe `configuracao/OpenApiConfig` (`@Configuration` + `@Bean OpenAPI`) define título **AutoManager API**, descrição e versão `1.0.0`. Cada controle tem `@Tag` e cada rota tem `@Operation(summary = ...)`. A mesma classe registra o esquema de segurança `bearerAuth` (HTTP `bearer`, `bearerFormat` JWT) como requisito global e documenta o `POST /login`, que fica público. Para testar pelo navegador: execute `POST /login`, copie o token do header `authorization` (sem `Bearer `), clique em **Authorize**, cole e confirme; as chamadas seguintes saem com o header. `/swagger-ui/**`, `/swagger-ui.html` e `/v3/api-docs/**` não exigem token.
 
+## Microsserviços (ATVV)
+
+Atividade ATVV ("microsserviços"): cinco APIs REST, cada uma um microsserviço Spring Boot independente, que montam relatórios consultando o AutoManager com **RestTemplate**, no modelo do exemplo do professor ([atvv-autobots-microsservico-spring](https://github.com/gerson-pn/atvv-autobots-microsservico-spring)). Os microsserviços não têm banco: cada requisição é atendida com dados buscados na hora no AutoManager, repassando o mesmo token JWT recebido.
+
+### Arquitetura
+
+```mermaid
+flowchart LR
+    U[Cliente HTTP / Swagger] -- "POST /login" --> AM
+    U -- "Bearer JWT" --> C[clientes :8081]
+    U -- "Bearer JWT" --> F[funcionarios :8082]
+    U -- "Bearer JWT" --> CA[catalogo :8083]
+    U -- "Bearer JWT" --> V[vendas :8084]
+    U -- "Bearer JWT" --> VE[veiculos :8085]
+    C & F & CA & V & VE -- "RestTemplate + mesmo Authorization" --> AM[AutoManager :8080]
+    AM --> DB[(MySQL av3DW3 ou H2)]
+```
+
+- O usuário faz login no AutoManager e usa o mesmo token em qualquer microsserviço.
+- Cada microsserviço valida o token sozinho (HS512, com o mesmo `JWT_SECRET` do AutoManager) e lê os perfis da claim `perfis`. Só `ADMINISTRADOR` e `GERENTE` passam; `VENDEDOR` e `CLIENTE` recebem `403`.
+- Para buscar os dados, o microsserviço chama o AutoManager com o `Authorization` recebido (o token não é guardado). O AutoManager aplica de novo as regras dele; por isso o gerente não vê administradores.
+- O módulo `comum` reúne o filtro JWT, a configuração do Spring Security, o cliente RestTemplate (`automanager.url`), o tratamento de erros e a configuração do OpenAPI. Os cinco apps só têm controle, service e DTOs.
+- Nenhuma resposta traz credenciais nem senhas: os microsserviços montam DTOs próprios com os campos de cada relatório.
+
+### APIs
+
+Todas as rotas são `GET` e exigem `Authorization: Bearer <jwt>` de um `ADMINISTRADOR` ou `GERENTE`. As listas sem `/empresa/{empresaId}` devolvem um item por empresa, com `empresa: {id, razaoSocial, nomeFantasia}`.
+
+| Microsserviço | Porta | Rotas | O que devolve |
+| ------------- | ----- | ----- | ------------- |
+| `clientes` | 8081 | `/clientes`, `/clientes/empresa/{empresaId}` | Usuários com perfil `CLIENTE`: id, nome, nome social, documentos, telefones, endereço, e-mails e veículos |
+| `funcionarios` | 8082 | `/funcionarios`, `/funcionarios/empresa/{empresaId}` | Usuários com `FUNCIONARIO`, `VENDEDOR` ou `GERENTE` (nunca `ADMINISTRADOR`), com os perfis, documentos, telefones, endereço e e-mails |
+| `catalogo` | 8083 | `/catalogo`, `/catalogo/empresa/{empresaId}` | Mercadorias (id, nome, descrição, valor, quantidade, `fabricacao`, validade, cadastro, `fornecedorId`) e serviços (id, nome, descrição, valor, cadastro) |
+| `vendas` | 8084 | `/itens-vendidos?inicio=yyyy-MM-dd&fim=yyyy-MM-dd`, `/itens-vendidos/empresa/{empresaId}?inicio=...&fim=...` | Itens vendidos no período: `tipo` (`MERCADORIA`/`SERVICO`), id, nome, valor, `vendaId`, identificação e `dataVenda`, em ordem cronológica |
+| `veiculos` | 8085 | `/veiculos-atendidos`, `/veiculos-atendidos/empresa/{empresaId}` | Veículos distintos com ao menos uma venda na empresa: id, tipo, modelo, placa, `proprietario: {id, nome}` e ids das vendas |
+
+Datas:
+
+- As datas saem no formato do AutoManager: `dd/MM/yyyy HH:mm` para cadastro e data da venda, e `yyyy-MM-dd` para `dataEmissao`, `fabricacao` e `validade`.
+- Em `/itens-vendidos`, `inicio` e `fim` são obrigatórios e inclusivos: valem de `inicio` às 00:00 até `fim` às 23:59, comparados com o `cadastro` da venda (`dd/MM/yyyy HH:mm`, fuso America/Sao_Paulo). A resposta repete o período usado em `inicio` e `fim`, no mesmo formato.
+- Em `/veiculos-atendidos`, se o AutoManager negar (`403`) ou não achar (`404`) o proprietário de um veículo, o veículo sai com `"proprietario": null` em vez de a resposta inteira falhar.
+
+### Como executar
+
+Ordem: **primeiro o AutoManager**, depois os microsserviços (em qualquer ordem). Todos precisam do **mesmo** `JWT_SECRET`, porque os microsserviços validam a assinatura do token emitido pelo AutoManager. `AUTOMANAGER_URL` é opcional (padrão `http://localhost:8080`).
+
+1. Gere o segredo uma vez (veja o [passo 4](#passo-a-passo)) e use o mesmo valor em todos os terminais.
+2. Suba o AutoManager como em [Passo a passo](#passo-a-passo).
+3. Compile os microsserviços uma vez e suba cada um num terminal, com o mesmo `JWT_SECRET`:
+
+Linux / macOS / Git Bash:
+
+```bash
+cd microsservicos
+./mvnw clean package -DskipTests
+export JWT_SECRET="mesmo-valor-do-automanager"
+export AUTOMANAGER_URL=http://localhost:8080
+java -jar clientes/target/clientes-0.0.1-SNAPSHOT.jar
+java -jar funcionarios/target/funcionarios-0.0.1-SNAPSHOT.jar
+java -jar catalogo/target/catalogo-0.0.1-SNAPSHOT.jar
+java -jar vendas/target/vendas-0.0.1-SNAPSHOT.jar
+java -jar veiculos/target/veiculos-0.0.1-SNAPSHOT.jar
+```
+
+Windows (PowerShell):
+
+```powershell
+cd microsservicos
+.\mvnw.cmd clean package -DskipTests
+$env:JWT_SECRET = "mesmo-valor-do-automanager"
+$env:AUTOMANAGER_URL = "http://localhost:8080"
+java -jar clientes\target\clientes-0.0.1-SNAPSHOT.jar
+java -jar funcionarios\target\funcionarios-0.0.1-SNAPSHOT.jar
+java -jar catalogo\target\catalogo-0.0.1-SNAPSHOT.jar
+java -jar vendas\target\vendas-0.0.1-SNAPSHOT.jar
+java -jar veiculos\target\veiculos-0.0.1-SNAPSHOT.jar
+```
+
+Cada `java -jar` ocupa o terminal: abra um terminal para cada microsserviço e defina as variáveis em cada um (no CMD, `set JWT_SECRET=...` e `set AUTOMANAGER_URL=...`). Para parar, use `Ctrl+C` em cada terminal.
+
+### Login e chamadas com curl
+
+```bash
+TOKEN=$(curl -s -i -X POST http://localhost:8080/login \
+  -H "Content-Type: application/json" \
+  -d '{"nomeUsuario":"gerente","senha":"gerente2026"}' | tr -d '\r' | grep -i '^authorization:' | cut -d' ' -f2-)
+
+curl -H "Authorization: $TOKEN" http://localhost:8081/clientes
+curl -H "Authorization: $TOKEN" http://localhost:8082/funcionarios/empresa/1
+curl -H "Authorization: $TOKEN" http://localhost:8083/catalogo/empresa/1
+curl -H "Authorization: $TOKEN" "http://localhost:8084/itens-vendidos?inicio=2026-01-01&fim=2026-12-31"
+curl -H "Authorization: $TOKEN" http://localhost:8085/veiculos-atendidos/empresa/1
+```
+
+No PowerShell, use `curl.exe` e pegue o token assim: `$TOKEN = (Invoke-WebRequest -Method Post -Uri http://localhost:8080/login -ContentType "application/json" -Body '{"nomeUsuario":"gerente","senha":"gerente2026"}').Headers.Authorization`. O token vale 10 minutos.
+
+### Swagger dos microsserviços
+
+Cada microsserviço tem o próprio Swagger UI, público, com o botão **Authorize** (esquema `bearerAuth`): cole o token sem o prefixo `Bearer `.
+
+| Microsserviço | Swagger UI | OpenAPI |
+| ------------- | ---------- | ------- |
+| clientes | http://localhost:8081/swagger-ui/index.html | http://localhost:8081/v3/api-docs |
+| funcionarios | http://localhost:8082/swagger-ui/index.html | http://localhost:8082/v3/api-docs |
+| catalogo | http://localhost:8083/swagger-ui/index.html | http://localhost:8083/v3/api-docs |
+| vendas | http://localhost:8084/swagger-ui/index.html | http://localhost:8084/v3/api-docs |
+| veiculos | http://localhost:8085/swagger-ui/index.html | http://localhost:8085/v3/api-docs |
+
+### Erros
+
+Todos os erros saem no formato do AutoManager, `{"mensagem": ..., "status": ..., "campos": {...}}` (`campos` só quando há campo inválido).
+
+| Status | Quando |
+| ------ | ------ |
+| `401` | Sem token, token malformado, expirado, assinado com outro segredo ou com algoritmo diferente de HS512; também quando o AutoManager recusa o token |
+| `403` | Perfil `VENDEDOR` ou `CLIENTE` (ou qualquer perfil sem `ADMINISTRADOR`/`GERENTE`) |
+| `404` | Empresa inexistente em `/.../empresa/{empresaId}` (mensagem repassada do AutoManager) |
+| `400` | `empresaId` não numérico; em `/itens-vendidos`, `inicio`/`fim` ausentes, fora do formato `yyyy-MM-dd` ou `inicio` depois de `fim` (o período é conferido antes de consultar o AutoManager) |
+| `503` | AutoManager fora do ar, ou respondendo com outro erro ou com data fora do formato esperado |
+
+### Testes dos microsserviços
+
+`./mvnw clean package` (ou `.\mvnw.cmd clean package`) dentro de `microsservicos` roda 41 testes (clientes 9, funcionarios 7, catalogo 7, vendas 10, veiculos 8) com MockMvc e `MockRestServiceServer` no lugar do AutoManager, e tokens assinados com um segredo só de teste. Em cada API:
+
+- `401` sem token e com token malformado, expirado, de outro segredo e HS256; `403` para `VENDEDOR` e `CLIENTE`; `/v3/api-docs` público com `bearerAuth`.
+- `200` para `ADMINISTRADOR` e `GERENTE` com o conteúdo montado conferido campo a campo, e o `Authorization` repassado ao AutoManager.
+- `404` repassado para empresa inexistente; nenhuma resposta contém `senha`, `credenciais`, `nomeUsuario` nem os valores das senhas.
+- vendas: limites inclusivos (00:00 do início e 23:59 do fim) e `400` para data inválida, `inicio` depois de `fim` e parâmetro ausente, sem chamar o AutoManager.
+- veiculos: proprietário negado (`403`) ou inexistente (`404`) sai como `null`; falha do AutoManager ao buscar o veículo dá `503`. clientes: `400` para `empresaId` não numérico e `503` com o AutoManager fora do ar.
+
+### Validação ponta a ponta
+
+Em 04/12/2026, com o MySQL desligado, o AutoManager foi executado com H2 em memória (conexão informada por variáveis `SPRING_DATASOURCE_*`, sem alterar o `application.properties`) e os cinco microsserviços pelos jars, todos com um `JWT_SECRET` gerado por `openssl rand -base64 64`. Com os tokens de `admin` e `gerente`, as 10 rotas responderam `200` com os dados do seed e sem credenciais; sem token, `401`; com `carla.mendes` e `dom.pedro`, `403`. Também foram conferidos `404` (empresa 999), `400` (`inicio` depois de `fim`), `401` (token inválido), Swagger `200` e `503` com o AutoManager parado. A execução com MySQL não foi refeita para a ATVV.
+
+### Solução de problemas (microsserviços)
+
+| Sintoma | Causa | O que fazer |
+| ------- | ----- | ----------- |
+| Toda rota do microsserviço responde `401`, mas o token funciona no AutoManager | `JWT_SECRET` diferente entre AutoManager e microsserviço | Defina exatamente o mesmo valor nos dois terminais e suba de novo |
+| `A propriedade jwt.secret (variável JWT_SECRET) deve ter ao menos 64 caracteres...` ou `Could not resolve placeholder 'JWT_SECRET'` | Variável ausente ou curta no terminal do microsserviço | Defina `JWT_SECRET` no mesmo terminal antes do `java -jar` |
+| `503` "AutoManager indisponível" | AutoManager parado, em outra porta ou em outra máquina | Suba o AutoManager primeiro ou ajuste `AUTOMANAGER_URL` |
+| `403` com usuário que funciona no AutoManager | Os microsserviços só aceitam `ADMINISTRADOR` e `GERENTE` | Entre com `admin` ou `gerente` |
+| `Port 808x was already in use` | Outro processo na porta | Feche o processo ou suba com `--server.port=<outra>` no fim do `java -jar` |
+| `/itens-vendidos` responde `400` | `inicio`/`fim` ausentes, fora de `yyyy-MM-dd` ou invertidos | Envie, por exemplo, `?inicio=2026-01-01&fim=2026-12-31` |
+
 ## Diagrama das entidades
 
 ```mermaid
@@ -950,7 +1125,7 @@ classDiagram
 
 ## Notas
 
-- `cadastro` (empresa, mercadoria e venda) e `criacao` (credencial) são preenchidos automaticamente no service e exibidos como `dd/MM/yyyy HH:mm` (fuso America/Sao_Paulo). As datas só de dia (`dataEmissao`, `validade`, `fabricao`) usam `yyyy-MM-dd`.
+- `cadastro` (empresa, mercadoria, serviço e venda) e `criacao` (credencial) são preenchidos automaticamente no service e exibidos como `dd/MM/yyyy HH:mm` (fuso America/Sao_Paulo). As datas só de dia (`dataEmissao`, `validade`, `fabricao`) usam `yyyy-MM-dd`.
 - Os enums são gravados como texto (`@Enumerated(EnumType.STRING)`), e a credencial usa herança `JOINED` com o campo `tipo` (`usuarioSenha`/`codigoBarra`) no JSON de entrada e de saída.
 - A senha da credencial é *write-only*: entra no `POST`/`PUT`, mas nunca sai no JSON, e é gravada com hash BCrypt (na criação e em toda troca de senha).
 - Uma venda entra em `vendas` tanto do cliente quanto do funcionário, por isso `/usuarios/{id}/vendas` lista as compras de um cliente e os atendimentos de um vendedor ou gerente.
